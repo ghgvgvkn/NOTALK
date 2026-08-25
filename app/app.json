@@ -42,8 +42,8 @@
       "expo-asset"
     ],
     "extra": {
-      "supabaseUrl": "",
-      "supabaseAnonKey": "",
+      "supabaseUrl": "https://urhyvwtjcztcpvbtoajq.supabase.co",
+      "supabaseAnonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVyaHl2d3RqY3p0Y3B2YnRvYWpxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc2NTUwNzIsImV4cCI6MjEwMzIzMTA3Mn0.SLirSs1p7gwi7658t-5P2yaOEfCCIRE595bSylcclUo",
       "googleMapsKey": ""
     }
   }
