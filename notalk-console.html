@@ -1,0 +1,2617 @@
+<title>no.talk — Control Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=Jost:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#0B0B0F;--bg-2:#08080B;--card:#17171E;--card-2:#20202A;
+    --ink:#F3EEE3;--ink-hi:#FFFFFF;--muted:#9C9484;
+    --faint:rgba(240,232,214,.13);--line:rgba(230,196,132,.30);
+    --gold:#E4C078;--gold-hi:#F6DFA6;--gold-deep:#C69A46;
+    --mint:#57E6A9;--ice:#7CC0FF;--alert:#FF8A6B;--warn:#F5C451;
+    --serif:"Bodoni Moda",Didot,Georgia,serif;
+    --sans:"Jost","Avenir Next",Helvetica,Arial,sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  }
+  html,body{min-height:100vh;background:var(--bg-2)}
+  body{font-family:var(--sans);color:var(--ink);-webkit-font-smoothing:antialiased;
+    background:radial-gradient(1200px 700px at 78% -10%,rgba(228,192,120,.09),transparent 60%),
+      linear-gradient(160deg,#0B0B0F,#131019)}
+  button{font-family:inherit;color:inherit;background:none;border:none;cursor:pointer}
+  input,select{font-family:inherit;color:inherit;background:var(--card);border:1px solid var(--faint);
+    border-radius:8px;padding:8px 10px;font-size:12.5px;outline:none}
+  input:focus,select:focus,button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);
+    font-weight:600;padding:9px 10px;border-bottom:1px solid var(--faint)}
+  td{padding:11px 10px;font-size:12.5px;border-bottom:1px solid rgba(240,232,214,.06);vertical-align:middle}
+  tr:hover td{background:rgba(228,192,120,.03)}
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  @keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
+  @keyframes ring{0%{transform:scale(.6);opacity:.7}100%{transform:scale(2.6);opacity:0}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<div id="app"></div>
+<script>
+const now = Date.now();
+const mins = n => now - n*60000;
+
+
+// ── THE RIDE LEDGER ───────────────────────────────────────────────────────
+// Every number in the books is computed from this one list. Nothing is typed
+// in twice, so no total can ever disagree with the rows underneath it.
+//
+// The money model, once, in plain terms:
+//   the rider pays the fare (after any promo) plus a tip
+//   the chauffeur keeps 75% of the fare, all of the tip, and any silence bonus
+//   we keep 25% — and out of that 25% we pay the card fee, the silence bonus
+//   and whatever the promo discounted
+// so our REAL cut is never 25%. That gap is the number founders get wrong.
+const RATES = {
+  takeRate: 0.25,
+  cardPct: 0.024, cardFixed: 0.10,   // PSP: 2.4% + 100 fils
+  cliqPct: 0.004, cliqFixed: 0.02,   // Jordan's rail is far cheaper than cards
+  silenceBonus: 0.60,                // paid on a perfectly silent ride
+  gstPct: 0.16,                      // Jordan GST — extracted from the commission,
+                                     // because the rider paid one inclusive price
+  whtPct: 0.05,                      // withheld from payments to resident individuals
+  citPct: 0.20,                      // corporate income tax on the profit
+};
+
+function mulberry32(a){ return function(){
+  a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+
+const RIDE_LEDGER = (() => {
+  const rnd = mulberry32(20260822);
+  const pick = a => a[Math.floor(rnd()*a.length)];
+  const drivers = ['d1','d2','d3','d4','d5','d6','d7'];
+  const riders = ['Ahmed F.','Lina S.','Sara H.','Rami A.','Dana M.','Faris K.','Noor T.','Zeina Q.',
+    'Omar B.','Hala W.','Tariq N.','Maya J.','Yazan H.','Rasha D.','Bashar L.'];
+  const routes = [
+    ['Abdoun','The Boulevard',7.2],['Sweifieh','University of Jordan',9.4],
+    ['Rainbow St','Khalda',11.1],['Abdali','QAIA Airport',34.6],
+    ['Jabal Amman','Sweifieh',5.8],['Khalda','Abdali',8.3],
+    ['The Boulevard','Abdoun',7.0],['Dabouq','Sweifieh',12.7],
+  ];
+  const out = [];
+  let seq = 900;
+  // seven days, busiest at the weekend — Friday is the week in Amman
+  const perDay = [38,41,36,52,61,57,44];
+  const dayName = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  for (let d = 0; d < 7; d++) {
+    for (let i = 0; i < perDay[d]; i++) {
+      const r = rnd();
+      const mode = r < 0.78 ? 'silent' : r < 0.92 ? 'night_drive' : 'chauffeur';
+      const tier = mode !== 'silent' ? '—' : (rnd() < 0.42 ? 'standard' : rnd() < 0.8 ? 'premium' : 'extra');
+      const [from, to, km] = pick(routes);
+      // cash is still a third of rides in Amman, and that is the whole problem
+      const method = rnd() < 0.32 ? 'cash' : rnd() < 0.55 ? 'visa' : rnd() < 0.8 ? 'apple' : 'cliq';
+      const surge = d >= 4 && rnd() < 0.22 ? (rnd() < 0.6 ? 1.2 : 1.5) : 1.0;
+      const base = mode === 'night_drive' ? (rnd() < 0.5 ? 12 : 21)
+        : mode === 'chauffeur' ? (rnd() < 0.5 ? 10 : 22)
+        : 1.8 + km * 0.52 + (tier === 'premium' ? 1.2 : tier === 'extra' ? 2.9 : 0);
+      const listed = Math.round(base * surge * 100) / 100;
+      const promo = rnd() < 0.09 ? Math.round(listed * 0.10 * 100) / 100 : 0;
+      const fare = Math.round((listed - promo) * 100) / 100;
+      const tip = rnd() < 0.18 ? [0.5, 1, 2][Math.floor(rnd() * 3)] : 0;
+      const silent = mode === 'chauffeur' ? rnd() < 0.9 : mode === 'night_drive' ? false : rnd() < 0.93;
+      const refunded = rnd() < 0.015 ? Math.round(fare * 100) / 100 : 0;
+      const failed = method !== 'cash' && rnd() < 0.022;
+      seq += 1;
+      // a real clock time, so a receipt can say when
+      const hour = 7 + Math.floor(rnd() * 16);
+      const minute = Math.floor(rnd() * 60);
+      out.push({
+        code: 'NT-' + seq, day: dayName[d], dayIndex: d, mode, tier, method,
+        rider: pick(riders),
+        at: `${dayName[d]} ${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}`,
+        atMs: Date.now() - (6 - d) * 86400000 + hour * 3600000 + minute * 60000,
+        from, to, km: Math.round(km * 10) / 10,
+        listed, promo, fare, tip, surge, silent, refunded, failed,
+        driver: pick(drivers),
+      });
+    }
+  }
+  return out;
+})();
+
+/** Everything the books need to know about one ride. Derived, never stored. */
+function rideMoney(r){
+  const gross = r.fare;
+  const ourGross = Math.round(gross * RATES.takeRate * 100) / 100;
+  const driverShare = Math.round((gross - ourGross) * 100) / 100;
+  const psp = r.method === 'cash' ? 0
+    : r.method === 'cliq' ? Math.round((gross * RATES.cliqPct + RATES.cliqFixed) * 100) / 100
+    : Math.round((gross * RATES.cardPct + RATES.cardFixed) * 100) / 100;
+  const bonus = r.silent ? RATES.silenceBonus : 0;
+  // The promo came out of our side, not the chauffeur's — he is paid on the
+  // fare the rider actually saw.
+  const ourNet = Math.round((ourGross - psp - bonus - r.promo - r.refunded * RATES.takeRate) * 100) / 100;
+  // The commission is tax-inclusive: GST = 16/116 of it, not 16% on top.
+  const gst = Math.round((ourGross * RATES.gstPct / (1 + RATES.gstPct)) * 100) / 100;
+  return {
+    gross, ourGross, gst, commissionExGst: Math.round((ourGross - gst) * 100) / 100,
+    driverShare, psp, bonus,
+    promo: r.promo, tip: r.tip, refunded: r.refunded,
+    ourNet,
+    // What we ACTUALLY keep, as a share of the fare. Never 25%.
+    effective: gross > 0 ? ourNet / gross : 0,
+    // Cash rides hand the chauffeur the whole fare, so our cut becomes a debt.
+    cashOwedToUs: r.method === 'cash' ? ourGross : 0,
+    payable: Math.round((driverShare + r.tip + bonus) * 100) / 100,
+    // 5% withheld from what we pay a resident individual for services.
+    wht: Math.round((driverShare + bonus) * RATES.whtPct * 100) / 100,
+  };
+}
+
+const DB = {
+  staff:{ id:'stf_1', name:'Ahmed', role:'owner' },
+  roles:{
+    owner:['view_live','view_finance','edit_pricing','edit_surge','refund','suspend_driver','reassign_ride','cancel_ride','resolve_incident','manage_staff','export_data'],
+    ops_manager:['view_live','view_finance','edit_pricing','edit_surge','refund','suspend_driver','reassign_ride','cancel_ride','resolve_incident','export_data'],
+    dispatcher:['view_live','reassign_ride','cancel_ride','resolve_incident'],
+    support_agent:['view_live','refund','resolve_incident'],
+    finance:['view_finance','refund','export_data'],
+    viewer:['view_live'],
+  },
+  accounts:[
+    {id:'stf_1',name:'Ahmed Al Dulaimi',email:'ahmed@notalk.jo',role:'owner',active:true,
+     twoFA:true,lastActive:mins(0),joined:'2026-01-12',phone:'+962 79 ··· 340',
+     stats:{ridesWatched:1204,ticketsClosed:38,actions:214},
+     sessions:[{device:'MacBook Pro · Amman',ip:'176.29.··.12',at:mins(0)},{device:'iPhone 15 Pro',ip:'176.29.··.12',at:mins(180)}]},
+    {id:'stf_2',name:'Layla Haddad',email:'layla@notalk.jo',role:'ops_manager',active:true,
+     twoFA:true,lastActive:mins(3),joined:'2026-02-04',phone:'+962 79 ··· 118',
+     stats:{ridesWatched:842,ticketsClosed:96,actions:388},
+     sessions:[{device:'Windows · Ops desk 1',ip:'176.29.··.14',at:mins(3)}]},
+    {id:'stf_3',name:'Kareem Odeh',email:'kareem@notalk.jo',role:'dispatcher',active:true,
+     twoFA:false,lastActive:mins(1),joined:'2026-03-19',phone:'+962 78 ··· 902',
+     stats:{ridesWatched:2110,ticketsClosed:12,actions:611},
+     sessions:[{device:'Windows · Dispatch 2',ip:'176.29.··.15',at:mins(1)}]},
+    {id:'stf_4',name:'Nour Qasem',email:'nour@notalk.jo',role:'support_agent',active:true,
+     twoFA:true,lastActive:mins(7),joined:'2026-03-02',phone:'+962 77 ··· 455',
+     stats:{ridesWatched:180,ticketsClosed:412,actions:498},
+     sessions:[{device:'Windows · Care desk 1',ip:'176.29.··.18',at:mins(7)}]},
+    {id:'stf_5',name:'Hani Salameh',email:'hani@notalk.jo',role:'finance',active:true,
+     twoFA:true,lastActive:mins(46),joined:'2026-04-11',phone:'+962 79 ··· 771',
+     stats:{ridesWatched:0,ticketsClosed:8,actions:142},
+     sessions:[{device:'MacBook Air · Finance',ip:'176.29.··.21',at:mins(46)}]},
+    {id:'stf_6',name:'Rasha Nimri',email:'rasha@notalk.jo',role:'viewer',active:false,
+     twoFA:false,lastActive:mins(4200),joined:'2026-05-30',phone:'+962 78 ··· 336',
+     stats:{ridesWatched:24,ticketsClosed:0,actions:6},sessions:[]},
+  ],
+  risk:[
+    {subject:'Zaid M. ↔ Rami A.',score:95,decision:'block',status:'open',
+     flags:['collusion_bonus_farming · 4 rides too short to be real, 2.4 JOD of bonuses paid',
+            'collusion_repeat_pair · 6 rides between the same pair this week'],at:mins(22)},
+    {subject:'Marwan T.',score:60,decision:'review',status:'open',
+     flags:['gps_teleport · 4.2 km in 11 s (1374 km/h)'],at:mins(58)},
+    {subject:'device_a91f',score:75,decision:'block',status:'open',
+     flags:['account_device_farm · 4 accounts from one device, 3 redeeming promos'],at:mins(140)},
+    {subject:'rider u_8821',score:35,decision:'review',status:'open',
+     flags:['payment_card_velocity · 3 different cards tried within the hour'],at:mins(190)},
+  ],
+  compliance:[
+    {driver:'Zaid M.',kind:'insurance',ref:'POL-4412',days:-3,status:'expired'},
+    {driver:'Marwan T.',kind:'police_clearance',ref:'—',days:null,status:'missing'},
+    {driver:'Tareq S.',kind:'licence',ref:'DL-77410',days:12,status:'expiring'},
+    {driver:'Bilal N.',kind:'registration',ref:'RG-33871',days:27,status:'expiring'},
+    {driver:'Omar K.',kind:'insurance',ref:'POL-9901',days:288,status:'valid'},
+    {driver:'Huda A.',kind:'licence',ref:'DL-51204',days:410,status:'valid'},
+  ],
+  queue:{venue:'Queen Alia International Airport',radiusM:1200,entries:[
+    {driver:'Bilal N.',waiting:34,pos:1},{driver:'Yousef R.',waiting:21,pos:2},
+    {driver:'Tareq S.',waiting:12,pos:3},{driver:'Huda A.',waiting:4,pos:4},
+  ]},
+  analytics:{
+    funnel:[['App opened',4820,1],['Price viewed',2910,0.604],['Ride requested',1340,0.460],
+            ['Chauffeur offered',1298,0.969],['Offer accepted',1121,0.864],['Ride completed',1074,0.958]],
+    cohorts:[['Week of 9 Jun',86,[1,0.52,0.38,0.31]],['Week of 16 Jun',104,[1,0.58,0.41,0]],
+             ['Week of 23 Jun',131,[1,0.61,0,0]],['Week of 30 Jun',147,[1,0,0,0]]],
+    unit:{grossFare:5.95,promo:0,driverPayout:4.463,platformRevenue:1.487,
+          silenceBonus:0.6,paymentFee:0.149,variableCost:0.1,margin:0.638,marginPct:0.107},
+    daily:[['Mon',132,684.2,93],['Tue',148,762.5,95],['Wed',167,881.0,92],
+           ['Thu',201,1104.5,94],['Fri',238,1342.0,91],['Sat',186,1021.4,96],['Sun',128,812.4,94]],
+  },
+  business:{
+    legalName:'no.talk for Smart Transport L.L.C.',
+    tradeName:'no.talk',
+    ltrc:{number:'LTRC-SA-2026-0184',status:'pending',fleetCap:300,renews:'2027-03-01'},
+    taxId:'JO-1102938',
+    cliq:'notalk.jo',
+    region:'West Amman — Abdoun · Sweifieh · Abdali · Jabal Amman',
+    launched:'Beta · 2026-07',
+    takeRate:0.25,
+    silenceBonus:0.600,
+    instantPayoutFee:0.500,
+    support:{phone:'+962 6 200 0000',email:'care@notalk.jo',hours:'24/7 silent chat'},
+    apiKeys:[
+      {label:'Google Maps Platform',status:'active',masked:'AIza····························9pQ'},
+      {label:'Payment processor (HyperPay)',status:'sandbox',masked:'hp_test_··················4f2'},
+      {label:'WhatsApp OTP (Twilio Verify)',status:'active',masked:'VA··················8c1'},
+      {label:'Expo push credentials',status:'missing',masked:'—'},
+    ],
+  },
+  overview:{ ridesToday:128, activeNow:6, completedToday:97, cancelledToday:5,
+    revenueToday:812.40, perfectlySilentPct:94, onlineDrivers:34, avgPickupEtaMin:3.4 },
+  live:[
+    {code:'NT-1188',status:'in_progress',mode:'silent',rider:'Ahmed',driver:'Omar K.',car:'BMW X5',
+     from:'Abdoun Circle',to:'The Boulevard',eta:4,fare:5.95,events:0,incident:true,x:34,y:38,ping:31,
+     startedMin:14,pay:'Apple Pay',held:'12:47',talk:'silent'},
+    {code:'NT-1187',status:'in_progress',mode:'silent',rider:'Lina',driver:'Huda A.',car:'RAV4 Hybrid',
+     from:'Sweifieh',to:'University of Jordan',eta:11,fare:6.40,events:0,incident:false,x:58,y:24,ping:44,
+     startedMin:6,pay:'Visa ·· 4821',held:'05:58',talk:'silent'},
+    {code:'NT-1186',status:'arrived',mode:'silent',rider:'Sara',driver:'Zaid M.',car:'BYD Destroyer 05',
+     from:'Rainbow Street',to:'Khalda',eta:1,fare:4.85,events:1,incident:false,x:22,y:62,ping:28,
+     startedMin:9,pay:'CliQ',held:'02:11',talk:'driver_spoke'},
+    {code:'NT-1185',status:'in_progress',mode:'night_drive',rider:'Rami',driver:'Tareq S.',car:'BMW X5',
+     from:'The Boulevard',to:'open ride',eta:26,fare:12.00,events:0,incident:false,x:71,y:57,ping:52,
+     startedMin:34,pay:'Apple Pay',held:'—',talk:'chat_allowed'},
+    {code:'NT-1184',status:'accepted',mode:'chauffeur',rider:'Dana',driver:'Yousef R.',car:'client car',
+     from:'Home — Khalda',to:'errands',eta:7,fare:10.00,events:0,incident:false,x:46,y:73,ping:37,
+     startedMin:0,pay:'Visa ·· 4821',held:'—',talk:'not_started'},
+    {code:'NT-1183',status:'in_progress',mode:'silent',rider:'Faris',driver:'Bilal N.',car:'RAV4 Hybrid',
+     from:'Abdali',to:'QAIA Airport',eta:19,fare:24.50,events:0,incident:false,x:84,y:44,ping:61,
+     startedMin:22,pay:'Apple Pay',held:'21:04',talk:'rider_on_call'},
+  ],
+  incidents:[
+    {id:'inc_1',code:'NT-1188',kind:'sos',severity:'critical',status:'open',
+     summary:'Emergency unmute pressed — rider initiated',at:mins(2)},
+    {id:'inc_2',code:'NT-1186',kind:'silence_violation',severity:'normal',status:'open',
+     summary:'Chauffeur spoke first — rider confirmed',at:mins(14)},
+    {id:'inc_3',code:'NT-1179',kind:'route_deviation',severity:'high',status:'acknowledged',
+     summary:'1.8 km off corridor for 4 minutes',at:mins(31)},
+    {id:'inc_4',code:'NT-1172',kind:'dispute',severity:'normal',status:'resolved',
+     summary:'Waiting fee disputed — refunded JD 1',at:mins(96)},
+  ],
+  tickets:[
+    {id:'tkt_1',user:'Sara H.',code:'NT-1186',channel:'phone',subject:'Called about the chauffeur speaking',
+     followUp:mins(6),status:'open',assigned:null},
+    {id:'tkt_2',user:'Faris K.',code:'NT-1183',channel:'phone',subject:'Airport pickup — asked for call back',
+     followUp:mins(-12),status:'open',assigned:'Nour'},
+    {id:'tkt_3',user:'Dana M.',code:null,channel:'chat',subject:'Lost sunglasses in the car',
+     followUp:null,status:'open',assigned:'Nour'},
+    {id:'tkt_4',user:'Rami A.',code:'NT-1185',channel:'email',subject:'Wants a receipt copy',
+     followUp:null,status:'pending_customer',assigned:null},
+  ],
+  // People who signed up to drive and are waiting on a person to look at them.
+  applications:[
+    {id:'a1',name:'Kareem D.',phone:'+962 79 555 0902',email:'kareem.d@gmail.com',
+     car:'Mercedes E-Class 2022',plate:'22-60184',services:'Silent · Night drive',
+     stage:'met',waitingDays:4,meeting:'Tue 12:30 · Abdali office',voice:true,
+     docs:{licence:'passed',registration:'passed',insurance:'received',police:'received'}},
+    {id:'a2',name:'Nadia H.',phone:'+962 78 555 0447',email:'nadia.h@outlook.com',
+     car:'Lexus ES 2023',plate:'22-71330',services:'Silent · Your car',
+     stage:'new',waitingDays:2,meeting:'Wed 16:00 · video',voice:true,
+     docs:{licence:'passed',registration:'received',insurance:'received',police:'missing'}},
+    {id:'a3',name:'Samir Q.',phone:'+962 77 555 0619',email:'samir.q@gmail.com',
+     car:'BYD Destroyer 05 2024',plate:'22-88025',services:'Silent',
+     stage:'new',waitingDays:1,meeting:null,voice:false,
+     docs:{licence:'received',registration:'missing',insurance:'missing',police:'missing'}},
+  ],
+  // Turned away, but not forgotten — he asked to still be able to talk to them.
+  pastApplicants:[
+    {id:'p1',name:'Fadi R.',phone:'+962 79 555 0331',email:'fadi.r@gmail.com',car:'Hyundai Sonata 2019',
+     outcome:'rejected',at:mins(4320),reason:'Car is older than five years — LTRC rule',met:true},
+    {id:'p2',name:'Osama T.',phone:'+962 78 555 0778',email:'osama.t@gmail.com',car:'Kia Optima 2023',
+     outcome:'not_a_fit',at:mins(10080),reason:'Talked through the whole interview. Wrong product for him.',met:true},
+    {id:'p3',name:'Hind S.',phone:'+962 77 555 0142',email:'hind.s@outlook.com',car:'Toyota Camry 2022',
+     outcome:'withdrew',at:mins(20160),reason:'Took a job with Careem before the meeting.',met:false},
+  ],
+  driverSeq:1008,
+  // Everything we know about a chauffeur lives on his record — the notes you
+  // write after a call, what riders said, and what we owe him right now.
+  driverNotes:{
+    d1:[{by:'Ahmed',at:mins(2880),text:'Best silence score in the fleet. Asked to be first in line for airport runs.'}],
+    d6:[{by:'Layla',at:mins(120),text:'Spoke to him after the 9th violation. Says the rider started it each time — the logs do not agree.'},
+        {by:'Ahmed',at:mins(4320),text:'Good driver, wrong product. Watch him.'}],
+    d7:[{by:'Layla',at:mins(45),text:'Third warning. One more and I would suspend.'}],
+  },
+  driverReviews:{
+    d1:[{stars:5,silence:5,at:mins(60),text:'Did not say one word. Perfect.'},
+        {stars:5,silence:5,at:mins(400),text:'Opened the door, nothing else. Exactly what I paid for.'}],
+    d6:[{stars:3,silence:2,at:mins(180),text:'Kept asking about the traffic.'},
+        {stars:4,silence:3,at:mins(900),text:'Nice man but he talks.'}],
+    d7:[{stars:2,silence:1,at:mins(30),text:'Talked the whole way. Not what this is.'}],
+  },
+  drivers:[
+    {code:'NT-D-1001',phone:'+962 79 555 0141',id:'d1',name:'Omar K.',silence:99.2,streak:42,rides:1204,rating:4.97,viol:0,cancels:1,online:true,car:'BMW X5',plate:'22-41368'},
+    {code:'NT-D-1002',phone:'+962 79 555 0288',id:'d2',name:'Huda A.',silence:98.6,streak:31,rides:842,rating:4.94,viol:1,cancels:0,online:true,car:'RAV4 Hybrid',plate:'22-51204'},
+    {code:'NT-D-1003',phone:'+962 78 555 0317',id:'d3',name:'Bilal N.',silence:97.8,streak:24,rides:611,rating:4.91,viol:1,cancels:2,online:true,car:'RAV4 Hybrid',plate:'22-33871'},
+    {code:'NT-D-1004',phone:'+962 77 555 0492',id:'d4',name:'Tareq S.',silence:96.1,streak:12,rides:498,rating:4.88,viol:2,cancels:1,online:true,car:'BMW X5',plate:'22-77410'},
+    {code:'NT-D-1005',phone:'+962 79 555 0563',id:'d5',name:'Yousef R.',silence:95.4,streak:9,rides:377,rating:4.83,viol:2,cancels:2,online:true,car:'chauffeur',plate:'—'},
+    {code:'NT-D-1006',phone:'+962 78 555 0688',id:'d6',name:'Marwan T.',silence:71.2,streak:0,rides:143,rating:4.21,viol:9,cancels:7,online:false,car:'BYD Destroyer 05',plate:'22-90233'},
+    {code:'NT-D-1007',phone:'+962 79 555 0714',id:'d7',name:'Zaid M.',silence:64.8,streak:0,rides:96,rating:3.94,viol:12,cancels:11,online:true,car:'BYD Destroyer 05',plate:'22-11902'},
+  ],
+  places:[
+    {label:'The Boulevard, Abdali',pickups:214,dropoffs:198,revenue:2410.5},
+    {label:'Abdoun Circle',pickups:186,dropoffs:171,revenue:1988.0},
+    {label:'Rainbow Street',pickups:142,dropoffs:96,revenue:1204.0},
+    {label:'Sweifieh',pickups:118,dropoffs:134,revenue:1102.5},
+    {label:'University of Jordan',pickups:97,dropoffs:88,revenue:742.0},
+    {label:'QAIA Airport',pickups:44,dropoffs:61,revenue:2145.0},
+    {label:'Khalda',pickups:61,dropoffs:74,revenue:601.5},
+  ],
+  pricing:{
+    standard:{base:1.000,perKm:0.350,perMin:0.040,minFare:2.500,music:0,wait:0.100},
+    premium:{base:1.400,perKm:0.500,perMin:0.055,minFare:3.000,music:0,wait:0.100},
+    extra_premium:{base:1.700,perKm:0.600,perMin:0.065,minFare:3.500,music:1.500,wait:0.100},
+  },
+  fixed:{ night30:7, night60:12, night120:21, chf1:6, chf2:10, chfHalf:22 },
+  surge:{ enabled:true, max:2.0, cells:[
+    {cell:'Abdali · Boulevard',demand:14,supply:4,mult:1.8},
+    {cell:'Rainbow Street',demand:9,supply:5,mult:1.5},
+    {cell:'Sweifieh',demand:7,supply:6,mult:1.2},
+  ]},
+  quests:[
+    {id:'q1',title:'12 silent rides this week',metric:'silent_rides',target:12,reward:15,active:true,taken:23},
+    {id:'q2',title:'8 peak-hour rides (5–8 PM)',metric:'peak_rides',target:8,reward:10,active:true,taken:17},
+    {id:'q3',title:'30-ride silence streak',metric:'silence_streak',target:30,reward:40,active:false,taken:4},
+  ],
+  // ── the books ─────────────────────────────────────────────────────
+  // Every number the founder asked for: what came in, what we keep, what we
+  // owe, and what we chose to spend. Costs are editable — that was the point.
+  finance:{
+    bank:42000,
+    walletFloat:1284.50,          // rider top-ups we are holding — a liability
+    locked:false,
+    close:[
+      {task:'Reconcile card settlements to the bank',owner:'Accountant',done:true,
+       why:'T+2 for cards, same day for CliQ — anything missing on day three is real'},
+      {task:'Recover cash commission from chauffeurs',owner:'Ops',done:true,
+       why:'the only receivable that can walk out of the door'},
+      {task:'Post silence bonuses and promo costs',owner:'Accountant',done:false,
+       why:'they come out of our commission, not the chauffeur&rsquo;s share'},
+      {task:'File GST on commission',owner:'Accountant',done:false,
+       why:'16⁄116 of the commission, monthly'},
+      {task:'Remit withholding tax on payouts',owner:'Accountant',done:false,
+       why:'5% withheld from resident individuals'},
+      {task:'Reconcile rider wallet float',owner:'Accountant',done:false,
+       why:'customer money, must not drift into revenue'},
+      {task:'Review unsettled captures',owner:'Finance',done:false,
+       why:'rides completed where the money never arrived'},
+    ],
+    days:[
+      {d:'Mon',rides:38,gross:214.60,fees:53.65,cash:62.00},
+      {d:'Tue',rides:41,gross:238.20,fees:59.55,cash:71.40},
+      {d:'Wed',rides:36,gross:201.90,fees:50.48,cash:55.10},
+      {d:'Thu',rides:52,gross:318.40,fees:79.60,cash:96.20},
+      {d:'Fri',rides:61,gross:402.10,fees:100.53,cash:128.70},
+      {d:'Sat',rides:57,gross:361.80,fees:90.45,cash:104.30},
+      {d:'Sun',rides:44,gross:262.30,fees:65.58,cash:80.10},
+    ],
+    costs:[
+      {id:'c1',name:'Marketing — Instagram + TikTok',amount:420,per:'month',note:'West Amman only'},
+      {id:'c2',name:'Chauffeur silence bonuses',amount:186,per:'month',note:'the thing riders pay for'},
+      {id:'c3',name:'Google Maps API',amount:64,per:'month',note:'routes + places'},
+      {id:'c4',name:'Supabase + hosting',amount:35,per:'month',note:''},
+      {id:'c5',name:'Payment processing (CliQ + cards)',amount:97,per:'month',note:'≈2.4% of card volume'},
+      {id:'c6',name:'LTRC licence amortised',amount:8333,per:'month',note:'JOD 100k a year'},
+      {id:'c7',name:'Support line',amount:120,per:'month',note:'one agent, part time'},
+    ],
+    payouts:[
+      {driver:'d1',owed:128.40,lastPaid:mins(1440),method:'CliQ'},
+      {driver:'d2',owed:96.10,lastPaid:mins(2880),method:'CliQ'},
+      {driver:'d3',owed:71.85,lastPaid:mins(1440),method:'CliQ'},
+      {driver:'d4',owed:54.20,lastPaid:mins(4320),method:'Bank'},
+      {driver:'d5',owed:41.60,lastPaid:mins(1440),method:'CliQ'},
+      {driver:'d6',owed:12.90,lastPaid:mins(10080),method:'CliQ'},
+      {driver:'d7',owed:9.40,lastPaid:mins(10080),method:'CliQ'},
+    ],
+    // Rides where the money did not land cleanly.
+    problems:[
+      {code:'NT-1179',rider:'Dana M.',driver:'Yousef R.',amount:10.00,kind:'card_declined',
+       state:'open',note:'Card declined at capture. Ride completed. Chauffeur already paid.'},
+      {code:'NT-1172',rider:'Rami A.',driver:'Tareq S.',amount:1.00,kind:'refunded',
+       state:'resolved',note:'Waiting fee disputed — refunded as goodwill.'},
+      {code:'NT-1164',rider:'Sara H.',driver:'Bilal N.',amount:4.10,kind:'cash_unreconciled',
+       state:'open',note:'Cash ride — commission not yet deducted from his balance.'},
+    ],
+  },
+
+  // ── is the app itself healthy ─────────────────────────────────────
+  // He asked to know the moment something breaks, without being told.
+  health:{
+    services:[
+      {name:'Rider app',state:'ok',detail:'v0.1.0 · 3 crashes / 1k sessions',metric:99.7},
+      {name:'Chauffeur app',state:'ok',detail:'v0.1.0 · 1 crash / 1k sessions',metric:99.9},
+      {name:'Dispatch',state:'ok',detail:'p95 0.05 ms · 0 unmatched',metric:100},
+      {name:'Payments (PSP)',state:'degraded',detail:'4 declines in an hour — above normal',metric:96.2},
+      {name:'Silence monitor',state:'warn',detail:'2 phones stopped reporting mid-ride',metric:97.4},
+      {name:'Push notifications',state:'ok',detail:'0 dead tokens today',metric:99.8},
+      {name:'Maps / routing',state:'ok',detail:'Google Routes · 141 ms avg',metric:99.9},
+      {name:'Database',state:'ok',detail:'p95 18 ms · 0 timeouts',metric:100},
+    ],
+    errors:[
+      {id:'e1',sev:'critical',at:mins(6),where:'Chauffeur app · silence monitor',count:2,
+       msg:'Mic stream ended mid-ride and did not restart',
+       impact:'Two rides ran without monitoring — riders were not told',
+       state:'open',build:'0.1.0 (24)'},
+      {id:'e2',sev:'high',at:mins(23),where:'Payments · capture',count:4,
+       msg:'PSP returned DECLINED after a successful authorization',
+       impact:'JD 31.40 completed but uncollected',
+       state:'open',build:'api 2026.08.22'},
+      {id:'e3',sev:'normal',at:mins(51),where:'Rider app · map',count:11,
+       msg:'Route redraw dropped a frame on older iPhones',
+       impact:'Cosmetic — the car stutters for a second',
+       state:'ack',build:'0.1.0 (24)'},
+      {id:'e4',sev:'normal',at:mins(140),where:'Rider app · deep link',count:1,
+       msg:'Opened a ride code that no longer exists',
+       impact:'Not-found screen shown correctly — no wrong data',
+       state:'resolved',build:'0.1.0 (24)'},
+      {id:'e5',sev:'low',at:mins(300),where:'Console',count:3,
+       msg:'CSV export took longer than 10 s',
+       impact:'Staff waited. No data lost.',
+       state:'resolved',build:'console 2026.08.22'},
+    ],
+  },
+
+  audit:[
+    {who:'Ahmed',action:'pricing.update',target:'premium',detail:'per_km → 0.520',at:mins(18)},
+    {who:'Layla',action:'surge.override',target:'Abdali · Boulevard',detail:'1.8x pinned',at:mins(24)},
+    {who:'Nour',action:'ticket.resolve',target:'tkt_9',detail:'Refunded JD 1 goodwill',at:mins(48)},
+    {who:'Layla',action:'driver.suspend',target:'Marwan T.',detail:'9 confirmed violations',at:mins(140)},
+  ],
+};
+
+// Which workspace each role sees. The manager (owner) sees every one of them;
+// everyone else gets exactly their own desk and nothing more.
+const WORKSPACE = {
+  owner:        {home:'home',    tabs:['home','live','health','finance','accounting','incidents','risk','support','drivers','fleet','queues','compliance','places','analytics','pricing','accounts','business','audit','me']},
+  ops_manager:  {home:'home',    tabs:['home','live','health','incidents','risk','support','drivers','fleet','queues','compliance','places','analytics','pricing','audit','me']},
+  dispatcher:   {home:'live',    tabs:['live','incidents','drivers','queues','me']},
+  support_agent:{home:'support', tabs:['support','incidents','live','me']},
+  finance:      {home:'finance', tabs:['finance','accounting','pricing','places','analytics','audit','me']},
+  viewer:       {home:'live',    tabs:['live','me']},
+};
+
+const C = {
+  tab:'live', toast:null, _t:null, sel:null, driverSort:'top', pricingDraft:null,
+  session:null, accountSel:null,
+
+  // ── presentation helpers ──────────────────────────────────────────
+  h(title,sub){ return `<div style="margin-bottom:18px">
+    <h1 style="font-family:var(--serif);font-weight:500;font-size:27px;color:var(--ink-hi);line-height:1.1">${title}</h1>
+    ${sub?`<p style="color:var(--muted);font-size:12.5px;margin-top:6px">${sub}</p>`:''}</div>`; },
+  stat(v,l,color,note){ return `<div style="flex:1;min-width:0;background:linear-gradient(180deg,var(--card-2),var(--card));
+    border:1px solid var(--faint);border-radius:14px;padding:15px 16px">
+    <div class="mono" style="font-size:23px;color:${color||'var(--ink-hi)'};line-height:1">${v}</div>
+    <div style="font-size:8.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-top:7px">${l}</div>
+    ${note?`<div style="font-size:10px;color:var(--muted);margin-top:5px">${note}</div>`:''}</div>`; },
+  card(inner,pad){ return `<div style="background:linear-gradient(180deg,var(--card-2),var(--card));
+    border:1px solid var(--faint);border-radius:16px;padding:${pad||'18px'}">${inner}</div>`; },
+  btn(label,onclick,kind){ const s = kind==='primary'
+    ? `background:linear-gradient(135deg,#FBEBBE,#F0D48F 26%,#E4C078 56%,#C69A46);color:#241806;font-weight:600;box-shadow:0 6px 18px rgba(228,192,120,.25)`
+    : kind==='danger' ? `border:1px solid rgba(255,138,107,.5);color:var(--alert)`
+    : `border:1px solid var(--line);color:var(--ink)`;
+    return `<button onclick="${onclick}" style="${s};padding:7px 13px;border-radius:9px;font-size:11.5px;letter-spacing:.02em;white-space:nowrap">${label}</button>`; },
+  pill(label,color){ return `<span class="mono" style="display:inline-flex;align-items:center;
+    font-size:8.5px;letter-spacing:.13em;text-transform:uppercase;white-space:nowrap;
+    color:${color||'var(--muted)'};border:1px solid color-mix(in srgb,${color||'var(--muted)'} 42%,transparent);
+    border-radius:999px;padding:3px 8px">${label}</span>`; },
+  ago(ts){ const m=Math.round((Date.now()-ts)/60000);
+    return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'; },
+  /** A follow-up is due when its time has passed. Nulls are never due. */
+  due(ts){ return ts!=null && ts<=Date.now(); },
+
+  // ── which page are we on ──────────────────────────────────────────
+  view(){
+    const t=this.tab;
+    if(t==='home') return this.viewHome();
+    if(t==='finance') return this.viewFinance();
+    if(t==='accounting') return this.viewAccounting();
+    if(t==='health') return this.viewHealth();
+    if(t==='risk') return this.viewRisk();
+    if(t==='compliance') return this.viewCompliance();
+    if(t==='queues') return this.viewQueues();
+    if(t==='analytics') return this.viewAnalytics();
+    if(t==='me') return this.viewMyAccount();
+    if(t==='accounts') return this.viewAccounts();
+    if(t==='business') return this.viewBusiness();
+    if(t==='live') return this.viewLive();
+    if(t==='incidents') return this.viewIncidents();
+    if(t==='support') return this.viewSupport();
+    if(t==='drivers') return this.viewDrivers();
+    if(t==='fleet') return this.viewFleet();
+    if(t==='places') return this.viewPlaces();
+    if(t==='pricing') return this.viewPricing();
+    return this.viewAudit();
+  },
+
+  // ── actions that lost their home ──────────────────────────────────
+  viewAccount(id){ this.accountSel = this.accountSel===id ? null : id; this.render(); },
+  resolveRisk(i,how){
+    const r=DB.risk[i]; r.status = how==='confirmed' ? 'confirmed' : 'cleared';
+    this.log('risk.'+how,`${r.subject} · score ${r.score}`);
+    this.say(how==='confirmed'
+      ? `${r.subject} confirmed — the block stands`
+      : `${r.subject} cleared — no action taken`, how==='confirmed'?'var(--alert)':'var(--mint)');
+    this.render();
+  },
+  callNext(){
+    const e=DB.queue.entries.shift();
+    DB.queue.entries.forEach((x,i)=>{ x.pos=i+1; });
+    this.log('queue.call_next',e.driver);
+    this.say(`${e.driver} called forward — waited ${e.waiting} min`,'var(--mint)');
+    this.render();
+  },
+  sendBack(driver){
+    const i=DB.queue.entries.findIndex(x=>x.driver===driver);
+    const [e]=DB.queue.entries.splice(i,1);
+    e.waiting=0; DB.queue.entries.push(e);
+    DB.queue.entries.forEach((x,n)=>{ x.pos=n+1; });
+    this.log('queue.send_back',driver);
+    this.say(`${driver} sent to the back of the rank`,'var(--warn)');
+    this.render();
+  },
+  saveBusiness(key,value){
+    const path=key.split('.');
+    let o=DB.business;
+    while(path.length>1) o=o[path.shift()];
+    const was=o[path[0]];
+    o[path[0]] = typeof was==='number' ? (Number(value)||0) : value;
+    this.log('business.update',`${key}: ${was} → ${o[path[0]]}`);
+    this.say('Saved','var(--mint)');
+  },
+
+  can(p){ return DB.roles[DB.staff.role].includes(p); },
+  // A person may have their own page list, ticked when they were invited;
+  // otherwise they inherit the role's.
+  space(){ return WORKSPACE[DB.staff.id] || WORKSPACE[DB.staff.role]; },
+  allowed(t){ return this.space().tabs.includes(t); },
+  go(t){ if(!this.allowed(t)){ this.say('That workspace is not part of your role','var(--alert)'); return; }
+    this.tab=t; this.sel=null; this.render(); },
+
+  signIn(id){ const a=DB.accounts.find(x=>x.id===id);
+    if(!a.active){ this.say('This account is disabled — ask the manager to re-enable it','var(--alert)'); this.render(); return; }
+    this.session=a; DB.staff={id:a.id,name:a.name,role:a.role};
+    a.lastActive=Date.now();
+    this.tab=(WORKSPACE[a.id]||WORKSPACE[a.role]).home;
+    DB.audit.unshift({who:a.name,action:'auth.signin',target:a.role,detail:'Console session opened',at:Date.now()});
+    this.render(); this.say('Signed in as '+a.name+' — '+a.role.replace('_',' '),'var(--mint)'); },
+  signOut(){ const n=DB.staff.name; this.session=null; this.sel=null;
+    DB.audit.unshift({who:n,action:'auth.signout',target:'console',detail:'Session ended',at:Date.now()});
+    this.render(); },
+  log(action,detail,target){ DB.audit.unshift({who:DB.staff.name,action,
+    target:target||detail,detail,at:Date.now()}); },
+  say(msg,color){ clearTimeout(this._t); this.toast={msg,color:color||'var(--mint)'};
+    this.render(); this._t=setTimeout(()=>{this.toast=null;this.render();},2600); },
+  guard(p,fn){ if(!this.can(p)){ this.say('Permission denied — your role cannot do this','var(--alert)'); return; } fn(); },
+  ackIncident(id){ this.guard('resolve_incident',()=>{ const i=DB.incidents.find(x=>x.id===id);
+    i.status='acknowledged'; DB.audit.unshift({who:DB.staff.name,action:'incident.ack',target:i.code,detail:i.summary,at:Date.now()});
+    this.say('Incident acknowledged — assigned to you','var(--ice)'); }); },
+  resolveIncident(id){ this.guard('resolve_incident',()=>{ const i=DB.incidents.find(x=>x.id===id);
+    i.status='resolved'; DB.audit.unshift({who:DB.staff.name,action:'incident.resolve',target:i.code,detail:i.summary,at:Date.now()});
+    this.say('Incident resolved','var(--mint)'); }); },
+  resolveTicket(id){ this.guard('resolve_incident',()=>{ const t=DB.tickets.find(x=>x.id===id);
+    t.status='resolved'; t.followUp=null; DB.audit.unshift({who:DB.staff.name,action:'ticket.resolve',target:t.id,detail:t.subject,at:Date.now()});
+    this.say('Ticket closed','var(--mint)'); }); },
+  claimTicket(id){ const t=DB.tickets.find(x=>x.id===id); t.assigned=DB.staff.name;
+    this.say('Assigned to you — '+t.subject,'var(--ice)'); },
+  refund(code){ this.guard('refund',()=>{ DB.audit.unshift({who:DB.staff.name,action:'refund',target:code,detail:'Ops refund issued',at:Date.now()});
+    this.say('Refund issued for '+code,'var(--mint)'); }); },
+  suspend(id){ this.guard('suspend_driver',()=>{ const d=DB.drivers.find(x=>x.id===id);
+    d.suspended=!d.suspended; if(d.suspended) d.online=false;
+    DB.audit.unshift({who:DB.staff.name,action:d.suspended?'driver.suspend':'driver.reinstate',target:d.name,detail:d.suspended?'Suspended from console':'Reinstated',at:Date.now()});
+    this.say(d.name+(d.suspended?' suspended':' reinstated'),d.suspended?'var(--alert)':'var(--mint)'); }); },
+  setPrice(tier,field,val){ this.guard('edit_pricing',()=>{ const v=parseFloat(val);
+    if(isNaN(v)||v<0) return; DB.pricing[tier][field]=v;
+    DB.audit.unshift({who:DB.staff.name,action:'pricing.update',target:tier,detail:field+' → '+v.toFixed(3),at:Date.now()});
+    this.say('Pricing updated — live for new rides','var(--gold)'); this.render(); }); },
+  setFixed(k,val){ this.guard('edit_pricing',()=>{ const v=parseFloat(val); if(isNaN(v)||v<0) return;
+    DB.fixed[k]=v; this.say('Fixed price updated','var(--gold)'); }); },
+  toggleSurge(){ this.guard('edit_surge',()=>{ DB.surge.enabled=!DB.surge.enabled;
+    DB.audit.unshift({who:DB.staff.name,action:'surge.enabled',target:'global',detail:String(DB.surge.enabled),at:Date.now()});
+    this.say('Surge '+(DB.surge.enabled?'enabled':'disabled globally'),DB.surge.enabled?'var(--warn)':'var(--mint)'); this.render(); }); },
+  pinSurge(cell,mult){ this.guard('edit_surge',()=>{ const c=DB.surge.cells.find(x=>x.cell===cell);
+    c.mult=mult; DB.audit.unshift({who:DB.staff.name,action:'surge.override',target:cell,detail:mult+'x pinned',at:Date.now()});
+    this.say(cell+' pinned at '+mult+'x','var(--warn)'); this.render(); }); },
+  setRole(id,role){ this.guard('manage_staff',()=>{ const m=DB.accounts.find(x=>x.id===id); m.role=role;
+    DB.audit.unshift({who:DB.staff.name,action:'staff.role',target:m.name,detail:'→ '+role,at:Date.now()});
+    this.say(m.name+' is now '+role.replace('_',' '),'var(--ice)'); this.render(); }); },
+  actAs(role){ DB.staff.role=role; this.say('Viewing as '+role.replace('_',' ')+' — permissions applied','var(--ice)'); this.render(); },
+  toggleQuest(id){ this.guard('edit_pricing',()=>{ const q=DB.quests.find(x=>x.id===id); q.active=!q.active;
+    this.say(q.title+(q.active?' activated':' paused'),q.active?'var(--mint)':'var(--muted)'); this.render(); }); },
+  openRide(code){ this.sel=code; this.tab='live'; this.render(); },
+  toggleAccount(id){ this.guard('manage_staff',()=>{ const a=DB.accounts.find(x=>x.id===id);
+    if(a.id===DB.staff.id){ this.say('You cannot disable your own account','var(--alert)'); return; }
+    a.active=!a.active; if(!a.active) a.sessions=[];
+    DB.audit.unshift({who:DB.staff.name,action:a.active?'account.enable':'account.disable',target:a.name,detail:a.role,at:Date.now()});
+    this.say(a.name+(a.active?' re-enabled':' disabled — sessions revoked'),a.active?'var(--mint)':'var(--alert)'); this.render(); }); },
+  revokeSessions(id){ this.guard('manage_staff',()=>{ const a=DB.accounts.find(x=>x.id===id);
+    a.sessions=[]; DB.audit.unshift({who:DB.staff.name,action:'account.revoke',target:a.name,detail:'All sessions revoked',at:Date.now()});
+    this.say('All sessions revoked for '+a.name,'var(--warn)'); this.render(); }); },
+  force2FA(id){ this.guard('manage_staff',()=>{ const a=DB.accounts.find(x=>x.id===id);
+    a.twoFA=true; DB.audit.unshift({who:DB.staff.name,action:'account.2fa',target:a.name,detail:'2FA required',at:Date.now()});
+    this.say('Two-factor now required for '+a.name,'var(--mint)'); this.render(); }); },
+  inviteAccount(){
+    if(!this.can('manage_staff')){ this.say('Only a manager can add people','var(--alert)'); return; }
+    const emailEl=document.getElementById('inviteEmail');
+    const roleEl=document.getElementById('inviteRole');
+    const email=(emailEl&&emailEl.value||'').trim();
+    if(!email.includes('@')){ this.say('That is not an email address','var(--alert)'); return; }
+    const role=roleEl?roleEl.value:'dispatcher';
+    const pages=this.invitePages||this.pagesFor(role);
+    if(!pages.length){ this.say('Tick at least one page — an account that opens nothing is useless','var(--alert)'); return; }
+    const id='stf_'+Date.now();
+    DB.accounts.push({id,name:email.split('@')[0].replace(/[._]/g,' '),email,role,active:true,
+      twoFA:false,lastActive:Date.now(),joined:new Date().toISOString().slice(0,10),phone:'—',
+      stats:{ridesWatched:0,ticketsClosed:0,actions:0},sessions:[]});
+    // The tick-list becomes this person's own workspace, not the role default.
+    WORKSPACE[id]={home:pages[0],tabs:[...pages,'me']};
+    this.log('account.invite',`${email} · ${role} · ${pages.length} pages`);
+    this.say(`${email} invited — opens ${pages.length} page${pages.length>1?'s':''}`,'var(--mint)');
+    this.invitePages=null;
+    if(emailEl) emailEl.value='';
+    this.render();
+  },
+
+
+
+  // ── HOME ──────────────────────────────────────────────────────────
+  // The founder's first screen: who drives for us, and who is waiting to.
+  viewHome(){
+    const d=DB.drivers;
+    const online=d.filter(x=>x.online).length;
+    const busy=DB.live.filter(r=>r.status!=='completed').length;
+    const q=(this.rosterQuery||'').trim().toLowerCase();
+    const shown=q? d.filter(x=>
+        x.code.toLowerCase().includes(q)||x.name.toLowerCase().includes(q)||
+        x.plate.toLowerCase().includes(q)||(x.phone||'').includes(q)) : d;
+
+    const roster=shown.map(x=>{
+      const tone = x.suspended?'var(--alert)' : x.silence>=98?'var(--mint)' : x.silence>=92?'var(--gold-hi)' : 'var(--warn)';
+      const onRide = DB.live.some(r=>r.driver===x.name&&r.status!=='completed');
+      const state = x.suspended?'SUSPENDED' : onRide?'ON A RIDE' : x.online?'ONLINE':'OFFLINE';
+      const sc = x.suspended?'var(--alert)' : onRide?'var(--gold-hi)' : x.online?'var(--mint)':'var(--muted)';
+      return `<tr>
+        <td class="mono" style="color:var(--gold-hi);font-size:11.5px;white-space:nowrap">${x.code}</td>
+        <td><b style="font-weight:500">${x.name}</b>
+          <div style="font-size:10.5px;color:var(--muted)">${x.car} · ${x.plate}</div></td>
+        <td class="mono" style="font-size:11.5px">${x.phone||'—'}
+          <div class="mono" style="font-size:9px;letter-spacing:.12em;color:${sc};margin-top:3px">${state}</div></td>
+        <td class="mono" style="color:${x.rides?tone:'var(--muted)'}">${
+          // A brand-new chauffeur has not earned 100% — he has earned nothing yet.
+          x.rides ? x.silence.toFixed(1)+'%' : 'no rides yet'}</td>
+        <td class="mono">${x.rides.toLocaleString()}</td>
+        <td style="text-align:right">${this.btn('Open',`C.sel='${x.id}';C.render()`)}</td>
+      </tr>`;}).join('');
+
+    const apps=DB.applications.map(a=>{
+      const passed=Object.values(a.docs).filter(v=>v==='passed').length;
+      const missing=Object.entries(a.docs).filter(([,v])=>v==='missing').length;
+      const ready = !missing && a.voice && a.meeting;
+      const docChips=Object.entries(a.docs).map(([k,v])=>{
+        const c = v==='passed'?'var(--mint)' : v==='received'?'var(--gold-hi)' : 'var(--alert)';
+        return `<span class="mono" style="font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:${c};border:1px solid color-mix(in srgb,${c} 40%,transparent);border-radius:999px;padding:2px 7px">${k}</span>`;
+      }).join(' ');
+      return this.card(`
+        <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+          <div><b style="font-weight:500;font-size:13.5px">${a.name}</b>
+            <div style="font-size:10.5px;color:var(--muted);margin-top:2px">${a.car} · ${a.plate}</div></div>
+          <span class="mono" style="font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;color:${a.waitingDays>3?'var(--alert)':'var(--muted)'}">${a.waitingDays}d waiting</span>
+        </div>
+        <div class="mono" style="font-size:11.5px;margin-top:10px">${a.phone}</div>
+        <div style="font-size:11px;color:var(--muted)">${a.email}</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:11px">${docChips}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:11px;line-height:1.55">
+          ${a.meeting? '◷ '+a.meeting : '<span style="color:var(--warn)">No meeting booked yet</span>'}<br>
+          ${a.voice? 'Voice print recorded' : '<span style="color:var(--warn)">No voice print — the monitor cannot work</span>'}<br>
+          <span style="color:${passed===4?'var(--mint)':'var(--muted)'}">${passed===4? 'Identity verified by check' : passed+'/4 machine-checked — the rest is your judgement'}</span>
+        </div>
+        <div style="display:flex;gap:7px;margin-top:14px;flex-wrap:wrap">
+          ${this.btn('Call',`C.callApplicant('${a.id}')`)}
+          ${this.btn('Decline',`C.declineApp('${a.id}')`,'danger')}
+          <span style="margin-left:auto">${this.btn('Assign as chauffeur',`C.assignDriver('${a.id}')`,ready?'primary':undefined)}</span>
+        </div>`,'15px');}).join('');
+
+    const card=this.sel?this.driverCard(this.sel):'';
+    return `${this.h('Your chauffeurs','Everyone who drives for no.talk — and everyone waiting on you to decide.')}
+      ${card?`<div style="margin-bottom:14px">${card}</div>`:''}
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat(d.length,'On the roster','var(--ink-hi)')}
+        ${this.stat(online,'Online now','var(--mint)','ready for a ride')}
+        ${this.stat(busy,'On a ride','var(--gold-hi)','right now')}
+        ${this.stat(DB.applications.length,'Waiting on you',DB.applications.length?'var(--warn)':'var(--mint)','applications to review')}
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 360px;gap:14px;align-items:start">
+        <div>
+          ${this.card(`
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap">
+              <span class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)">The roster · ${shown.length}${q?' of '+d.length:''}</span>
+              <input id="rq" class="mono" placeholder="code, name, plate or number…" value="${(this.rosterQuery||'').replace(/"/g,'&quot;')}"
+                oninput="C.rosterQuery=this.value;C.render()"
+                style="background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 12px;color:var(--ink);font-size:11.5px;min-width:230px">
+            </div>
+            <table><thead><tr><th>Reference</th><th>Chauffeur</th><th>Contact</th><th>Silence</th><th>Rides</th><th></th></tr></thead>
+            <tbody>${roster||'<tr><td colspan="6" style="color:var(--muted);padding:18px">Nobody matches that.</td></tr>'}</tbody></table>
+            <div style="font-size:11px;color:var(--muted);margin-top:13px;line-height:1.55">
+              The reference is permanent and never reused. Quote it on a call, in an incident, or in a payout query —
+              two chauffeurs can share a name, never a code.
+            </div>`)}
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)">
+            Waiting to be reviewed · ${DB.applications.length}</div>
+          ${apps||this.card('<div style="color:var(--muted);font-size:12.5px">Nobody is waiting. Every application has been dealt with.</div>','15px')}
+        </div>
+      </div>`;
+  },
+
+  callDriver(code){
+    const d=DB.drivers.find(x=>x.code===code);
+    this.say(`Calling ${d.name} — ${d.phone} · ${d.code}`,'var(--gold-hi)');
+    this.log('driver.call',`${d.code} ${d.name}`);
+  },
+  callApplicant(id){
+    const a=DB.applications.find(x=>x.id===id);
+    this.say(`Calling ${a.name} — ${a.phone}`,'var(--gold-hi)');
+    this.log('application.call',a.name);
+  },
+  assignDriver(id){
+    const i=DB.applications.findIndex(x=>x.id===id);
+    const a=DB.applications[i];
+    const missing=Object.entries(a.docs).filter(([,v])=>v==='missing').map(([k])=>k);
+    if(missing.length){ this.say(`${a.name} is missing: ${missing.join(', ')}`,'var(--alert)'); return; }
+    if(!a.voice){ this.say(`${a.name} has no voice print — the silence monitor cannot work without it`,'var(--alert)'); return; }
+    DB.driverSeq+=1;
+    const code=`NT-D-${DB.driverSeq}`;
+    DB.drivers.push({code,phone:a.phone,id:'d'+DB.driverSeq,name:a.name,silence:100,streak:0,
+      rides:0,rating:5,viol:0,cancels:0,online:false,car:a.car,plate:a.plate});
+    DB.applications.splice(i,1);
+    this.log('driver.assign',`${code} ${a.name}`);
+    this.say(`${a.name} is now a chauffeur — ${code}`,'var(--mint)');
+    this.render();
+  },
+  declineApp(id){
+    const i=DB.applications.findIndex(x=>x.id===id);
+    const a=DB.applications[i];
+    const reason=prompt(`Why is ${a.name} being turned down? They will be told this.`);
+    if(!reason||!reason.trim()){ this.say('A decline needs a reason','var(--alert)'); return; }
+    DB.applications.splice(i,1);
+    this.log('application.decline',`${a.name} — ${reason.trim()}`);
+    this.say(`${a.name} declined — they have been told why`,'var(--warn)');
+    this.render();
+  },
+
+
+
+  // ── one ride, in full ─────────────────────────────────────────────
+  rideCard(code){
+    const x=RIDE_LEDGER.find(r=>r.code===code); if(!x) return '';
+    const m=rideMoney(x);
+    const d=DB.drivers.find(v=>v.id===x.driver)||{code:x.driver,name:x.driver,phone:'—',car:'—',plate:'—'};
+    const line=(l,v,note,color,strong)=>`
+      <div style="display:flex;justify-content:space-between;gap:14px;padding:${strong?'12px 0':'8px 0'};border-bottom:1px solid rgba(240,232,214,.06)">
+        <div><span style="font-size:${strong?'13.5px':'12.5px'};color:${strong?'var(--ink-hi)':'var(--ink)'}">${l}</span>
+        ${note?`<div style="font-size:10.5px;color:var(--muted);margin-top:2px">${note}</div>`:''}</div>
+        <span class="mono" style="font-size:${strong?'14px':'12.5px'};color:${color||'var(--ink)'};white-space:nowrap">JD ${v.toFixed(2)}</span></div>`;
+    const mCol={cash:'var(--warn)',visa:'var(--ice)',apple:'var(--ink-hi)',cliq:'var(--mint)'}[x.method];
+    return this.card(`
+      <div style="display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-bottom:16px">
+        <div>
+          <div class="mono" style="font-size:11px;color:var(--gold-hi)">${x.code}</div>
+          <div style="font-family:var(--serif);font-size:22px;color:var(--ink-hi);margin-top:4px">${x.from} → ${x.to}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:5px">
+            ${x.at} · ${x.km} km · ${x.mode.replace('_',' ')}${x.tier!=='—'?' · '+x.tier:''}${x.surge>1?' · '+x.surge+'× surge':''}
+          </div>
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center">
+          ${this.pill(x.method.toUpperCase(),mCol)}
+          ${x.silent?this.pill('PERFECTLY SILENT','var(--mint)'):this.pill('NOT SILENT','var(--muted)')}
+          ${x.failed?this.pill('CAPTURE FAILED','var(--alert)'):''}
+          ${x.refunded?this.pill('REFUNDED','var(--warn)'):''}
+          ${this.btn('Close','C.rideSel=null;C.render()')}
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;align-items:start">
+        <div>
+          <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:9px">Who</div>
+          <div style="font-size:12.5px;line-height:1.9">
+            <div><span style="color:var(--muted)">Rider</span> · ${x.rider}</div>
+            <div><span style="color:var(--muted)">Chauffeur</span> · ${d.name}</div>
+            <div class="mono" style="font-size:11px;color:var(--gold-hi)">${d.code}</div>
+            <div style="color:var(--muted);font-size:11.5px">${d.car} · ${d.plate}</div>
+            <div class="mono" style="font-size:11.5px">${d.phone}</div>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:7px;flex-wrap:wrap">
+            ${this.btn('Open his file',`C.tab='home';C.sel='${x.driver}';C.render()`)}
+          </div>
+        </div>
+
+        <div>
+          <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">The money</div>
+          ${x.promo?line('Listed fare',x.listed,'before the promo','var(--muted)'):''}
+          ${x.promo?line('Promo discount',-x.promo,'funded by us','var(--alert)'):''}
+          ${line('Rider paid',m.gross,x.tip?'plus JD '+x.tip.toFixed(2)+' tip':'','var(--ink-hi)',true)}
+          ${line('Chauffeur&rsquo;s 75%',-m.driverShare,'','var(--ice)')}
+          ${x.tip?line('Tip, passed on',-x.tip,'we take nothing','var(--ice)'):''}
+          ${line('Our commission',m.ourGross,'25%','var(--gold-hi)',true)}
+          ${m.psp?line('Card fee',-m.psp,'','var(--alert)'):line('Card fee',0,'cash — nothing to pay','var(--muted)')}
+          ${m.bonus?line('Silence bonus',-m.bonus,'paid to him for staying quiet','var(--alert)'):''}
+          ${x.refunded?line('Refund',-m.refunded*0.25,'our share','var(--alert)'):''}
+          ${line('We kept',m.ourNet,(m.effective*100).toFixed(1)+'% of the fare','var(--gold-hi)',true)}
+        </div>
+
+        <div>
+          <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:9px">How it posts</div>
+          <table><thead><tr><th>Account</th><th style="text-align:right">Dr</th><th style="text-align:right">Cr</th></tr></thead><tbody>
+            <tr><td class="mono" style="font-size:10.5px">${x.method==='cash'?'1200 Receivable — chauffeur':'1000 Bank'}</td>
+              <td class="mono" style="text-align:right;color:var(--ice)">${(x.method==='cash'?m.ourGross:m.gross).toFixed(2)}</td><td></td></tr>
+            ${x.method!=='cash'?`<tr><td class="mono" style="font-size:10.5px">2000 Payable — chauffeur</td><td></td>
+              <td class="mono" style="text-align:right;color:var(--gold-hi)">${m.driverShare.toFixed(2)}</td></tr>`:''}
+            <tr><td class="mono" style="font-size:10.5px">4000 Commission revenue</td><td></td>
+              <td class="mono" style="text-align:right;color:var(--gold-hi)">${m.commissionExGst.toFixed(2)}</td></tr>
+            <tr><td class="mono" style="font-size:10.5px">2200 GST payable</td><td></td>
+              <td class="mono" style="text-align:right;color:var(--gold-hi)">${m.gst.toFixed(2)}</td></tr>
+            ${m.psp?`<tr><td class="mono" style="font-size:10.5px">5000 Processing fee</td>
+              <td class="mono" style="text-align:right;color:var(--ice)">${m.psp.toFixed(2)}</td><td></td></tr>`:''}
+            ${m.bonus?`<tr><td class="mono" style="font-size:10.5px">5100 Silence bonus</td>
+              <td class="mono" style="text-align:right;color:var(--ice)">${m.bonus.toFixed(2)}</td><td></td></tr>`:''}
+          </tbody></table>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:10px;line-height:1.6">
+            ${x.method==='cash'
+              ? 'He collected the whole fare in cash, so our 25% is a debt he owes us.'
+              : 'Settles to the bank at T+'+(x.method==='cliq'?'0':'2')+'.'}
+          </div>
+        </div>
+      </div>`);
+  },
+
+  // ── THE ACCOUNTANT'S DESK ─────────────────────────────────────────
+  // Not the founder's view of money. An accountant needs different things:
+  // what may legally be called revenue, what the postings are, what is owed
+  // to the tax department, and whether the bank agrees with the ledger.
+  acctTab:'revenue',
+
+  viewAccounting(){
+    const t=this.acctTab;
+    const tab=(v,l)=>`<button onclick="C.acctTab='${v}';C.render()" style="padding:8px 15px;border-radius:999px;font-size:11.5px;white-space:nowrap;
+      border:1px solid ${t===v?'var(--gold)':'var(--faint)'};color:${t===v?'var(--gold-hi)':'var(--muted)'};
+      background:${t===v?'color-mix(in srgb,var(--gold) 10%,transparent)':'transparent'}">${l}</button>`;
+    const body = t==='ledger'?this.acctLedger() : t==='tax'?this.acctTax()
+      : t==='recon'?this.acctRecon() : t==='close'?this.acctClose() : this.acctRevenue();
+    return `${this.h('Accounting','For whoever keeps the books. What may be called revenue, how it posts, what the tax department is owed, and whether the bank agrees.')}
+      <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+        ${tab('revenue','Revenue recognition')}${tab('ledger','Journal & trial balance')}
+        ${tab('tax','Tax')}${tab('recon','Reconciliation')}${tab('close','Period close')}
+      </div>${body}`;
+  },
+
+  // ── the question that decides the top line ────────────────────────
+  acctRevenue(){
+    const m=this.money();
+    const gst=m.sum(x=>x.m.gst);
+    const revenue=Math.round((m.ourGross-gst)*100)/100;
+    const row=(l,v,note,color,strong)=>`
+      <div style="display:flex;justify-content:space-between;gap:16px;padding:${strong?'14px 0':'10px 0'};border-bottom:1px solid rgba(240,232,214,.06)">
+        <div><span style="font-size:${strong?'14px':'12.5px'};color:${strong?'var(--ink-hi)':'var(--ink)'}">${l}</span>
+        ${note?`<div style="font-size:10.5px;color:var(--muted);margin-top:2px;max-width:46ch">${note}</div>`:''}</div>
+        <span class="mono" style="font-size:${strong?'15px':'12.5px'};color:${color||'var(--ink)'};white-space:nowrap">JD ${v.toFixed(2)}</span></div>`;
+    return `
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat('JD '+m.gross.toFixed(0),'Gross bookings','var(--muted)','what riders paid — NOT revenue')}
+        ${this.stat('JD '+revenue.toFixed(0),'Revenue','var(--gold-hi)','commission, net of GST')}
+        ${this.stat((revenue/m.gross*100).toFixed(1)+'%','Take rate, booked','var(--ink-hi)')}
+        ${this.stat('JD '+m.payable.toFixed(0),'Not ours','var(--ice)','passes through to chauffeurs')}
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start">
+        ${this.card(`
+          <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-hi);margin-bottom:6px">The one that gets companies in trouble</div>
+          <div style="font-family:var(--serif);font-size:20px;color:var(--ink-hi);line-height:1.25;margin-bottom:12px">
+            We are an agent, not a principal.</div>
+          <div style="font-size:12.5px;line-height:1.75;color:var(--ink)">
+            The chauffeur provides the ride. We arrange it. Under <b>IFRS 15</b> the test is who
+            <i>controls</i> the service before it reaches the rider — and that is not us. So only the
+            commission may be recognised as revenue.
+            <br><br>
+            Uber reports the same way: roughly <b>$38bn</b> of gross bookings became <b>$9.9bn</b> of
+            revenue in one quarter. Booking the whole fare would overstate our top line
+            <b style="color:var(--alert)">${(m.gross/revenue).toFixed(1)}×</b>.
+            <br><br>
+            <span style="color:var(--muted)">If we ever start setting the fare, bearing the risk of an
+            unfilled ride, or employing the chauffeurs, this answer changes and the books change with it.</span>
+          </div>`)}
+
+        ${this.card(`
+          <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">From bookings to revenue · this week</div>
+          ${row('Gross bookings',m.gross,'every dinar riders were charged','var(--muted)',true)}
+          ${row('Less: chauffeurs&rsquo; share',-(m.gross-m.ourGross),'their money, held briefly on their behalf','var(--ice)')}
+          ${row('Less: tips passed on',-m.tips,'we take nothing from a tip','var(--ice)')}
+          ${row('Commission earned',m.ourGross,'gross of tax','var(--gold-hi)',true)}
+          ${row('Less: GST inside it',-gst,'16⁄116 of the commission — the rider paid one inclusive price','var(--warn)')}
+          ${row('REVENUE',revenue,'the only number that belongs on the income statement','var(--gold-hi)',true)}
+          <div style="font-size:11px;color:var(--muted);margin-top:14px;line-height:1.6">
+            Rider wallet top-ups are <b>not</b> revenue either — they are customer money we hold.
+            They sit as a liability until a ride consumes them.
+          </div>`)}
+      </div>`;
+  },
+
+  // ── how a ride actually posts ─────────────────────────────────────
+  acctLedger(){
+    const m=this.money();
+    const gst=m.sum(x=>x.m.gst);
+    const revenue=m.ourGross-gst;
+    const driverShare=m.gross-m.ourGross;
+    const wht=m.sum(x=>x.m.wht);
+    // A trial balance has to balance, or it is not a trial balance.
+    //
+    // Two things were wrong in the first cut of this, and both matter:
+    //   · the promo was expensed AND already deducted from the fare — a
+    //     double count. A discount is a lower price, not a cost;
+    //   · rider wallet money was shown as a liability with no matching asset,
+    //     which is money appearing from nowhere.
+    const digital=m.rows.filter(x=>x.r.method!=='cash');
+    const digitalGross=m.sum(x=>x.m.gross,digital);
+    const digitalTips=m.sum(x=>x.m.tip,digital);
+    const digitalDriver=m.sum(x=>x.m.driverShare,digital);
+    const float=DB.finance.walletFloat;
+
+    const accounts=[
+      {code:'1000',name:'Bank',type:'Asset',
+       dr:digitalGross+digitalTips-m.psp-m.refunds,cr:0},
+      {code:'1010',name:'Bank — rider funds held',type:'Asset',dr:float,cr:0},
+      {code:'1200',name:'Receivable from chauffeurs (cash rides)',type:'Asset',dr:m.cashOwed,cr:0},
+      {code:'2000',name:'Payable to chauffeurs',type:'Liability',
+       dr:0,cr:digitalDriver+digitalTips+m.bonus},
+      {code:'2100',name:'Rider wallet balances held',type:'Liability',dr:0,cr:float},
+      {code:'2200',name:'GST payable',type:'Liability',dr:0,cr:gst},
+      {code:'4000',name:'Commission revenue',type:'Revenue',dr:0,cr:revenue},
+      {code:'4900',name:'Refunds (contra-revenue)',type:'Revenue',dr:m.refunds,cr:0},
+      {code:'5000',name:'Payment processing fees',type:'Expense',dr:m.psp,cr:0},
+      {code:'5100',name:'Chauffeur incentives (silence bonus)',type:'Expense',dr:m.bonus,cr:0},
+    ];
+    const totalDr=accounts.reduce((a,x)=>a+x.dr,0);
+    const totalCr=accounts.reduce((a,x)=>a+x.cr,0);
+    const balanced=Math.abs(totalDr-totalCr)<1;
+
+    const tb=accounts.map(a=>`<tr>
+      <td class="mono" style="font-size:11px;color:var(--muted)">${a.code}</td>
+      <td>${a.name}<div style="font-size:10px;color:var(--muted)">${a.type}</div></td>
+      <td class="mono" style="text-align:right">${a.dr?a.dr.toFixed(2):''}</td>
+      <td class="mono" style="text-align:right">${a.cr?a.cr.toFixed(2):''}</td></tr>`).join('');
+
+    const sample=m.rows.find(x=>x.r.method!=='cash'&&x.m.bonus>0)||m.rows[0];
+    const sm=sample.m, sr=sample.r;
+    const je=(dr,cr,acct,amt)=>`<tr>
+      <td class="mono" style="font-size:11px;color:var(--muted)">${acct}</td>
+      <td class="mono" style="text-align:right;color:var(--ice)">${dr?dr.toFixed(2):''}</td>
+      <td class="mono" style="text-align:right;color:var(--gold-hi)">${cr?cr.toFixed(2):''}</td></tr>`;
+
+    return `
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat('JD '+totalDr.toFixed(0),'Total debits','var(--ice)')}
+        ${this.stat('JD '+totalCr.toFixed(0),'Total credits','var(--gold-hi)')}
+        ${this.stat(balanced?'Balanced':'OUT BY '+Math.abs(totalDr-totalCr).toFixed(2),'Trial balance',balanced?'var(--mint)':'var(--alert)')}
+        ${this.stat(m.rows.length,'Entries this week','var(--ink-hi)','one posting set per ride')}
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 380px;gap:14px;align-items:start">
+        ${this.card(`
+          <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:12px">Trial balance · week to date</div>
+          <div style="overflow-x:auto"><table>
+            <thead><tr><th>Code</th><th>Account</th><th style="text-align:right">Debit</th><th style="text-align:right">Credit</th></tr></thead>
+            <tbody>${tb}</tbody>
+            <tfoot><tr><td></td><td style="font-weight:500">Total</td>
+              <td class="mono" style="text-align:right;color:var(--ice)">${totalDr.toFixed(2)}</td>
+              <td class="mono" style="text-align:right;color:var(--gold-hi)">${totalCr.toFixed(2)}</td></tr></tfoot>
+          </table></div>
+          <div style="font-size:11px;color:var(--muted);margin-top:13px;line-height:1.6">
+            Promotions are not on this list on purpose. The fare already went out at the discounted
+            price, so a promo is a lower price, not a cost — expensing it as well would count it twice.
+            It shows as forgone revenue on the founder&rsquo;s books, which is the right place for it.
+          </div>`)}
+
+        ${this.card(`
+          <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">One ride, posted</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-bottom:12px">${sr.code} · ${sr.at} · ${sr.method} · JD ${sm.gross.toFixed(2)}</div>
+          <table><thead><tr><th>Account</th><th style="text-align:right">Dr</th><th style="text-align:right">Cr</th></tr></thead><tbody>
+            ${je(sm.gross,0,'1000 Bank')}
+            ${je(0,sm.driverShare,'2000 Payable to chauffeur')}
+            ${je(0,sm.commissionExGst,'4000 Commission revenue')}
+            ${je(0,sm.gst,'2200 GST payable')}
+            ${je(sm.psp,0,'5000 Processing fees')}
+            ${je(0,sm.psp,'1000 Bank')}
+            ${je(sm.bonus,0,'5100 Silence bonus')}
+            ${je(0,sm.bonus,'2000 Payable to chauffeur')}
+          </tbody></table>
+          <div style="font-size:11px;color:var(--muted);margin-top:12px;line-height:1.6">
+            Note the fare never touches revenue. Only JD ${sm.commissionExGst.toFixed(2)} of a
+            JD ${sm.gross.toFixed(2)} ride is ours to report.
+          </div>`)}
+      </div>`;
+  },
+
+  // ── what the tax department is owed ───────────────────────────────
+  acctTax(){
+    const m=this.money();
+    const gst=m.sum(x=>x.m.gst);
+    const revenue=m.ourGross-gst;
+    const wht=m.sum(x=>x.m.wht);
+    const monthlyRev=revenue*4.33;
+    const monthlyCost=m.monthlyCost;
+    const taxableProfit=Math.max(0,monthlyRev-monthlyCost);
+    const cit=taxableProfit*RATES.citPct;
+    const item=(l,v,due,note,color)=>`<tr>
+      <td>${l}<div style="font-size:10.5px;color:var(--muted);margin-top:2px;max-width:44ch">${note}</div></td>
+      <td class="mono" style="color:${color||'var(--ink)'}">JD ${v.toFixed(2)}</td>
+      <td class="mono" style="font-size:11px;color:var(--muted)">${due}</td></tr>`;
+    return `
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat('JD '+gst.toFixed(2),'GST collected','var(--warn)','this week, inside the commission')}
+        ${this.stat('JD '+wht.toFixed(2),'Withheld from chauffeurs','var(--warn)','5% on their payouts')}
+        ${this.stat('JD '+cit.toFixed(0),'Income tax provision','var(--warn)','20% of monthly profit')}
+        ${this.stat('16%','GST rate','var(--ink-hi)','Jordan standard')}
+      </div>
+
+      ${this.card(`
+        <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:12px">Owed to the Income and Sales Tax Department</div>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>What</th><th>Amount</th><th>When</th></tr></thead><tbody>
+          ${item('General Sales Tax on commission',gst,'monthly',
+            'Extracted at 16⁄116 from the commission, because the rider paid a single inclusive price. The chauffeurs&rsquo; own share is their supply, not ours.','var(--warn)')}
+          ${item('Withholding tax on chauffeur payouts',wht,'monthly',
+            '5% is withheld from payments to resident individuals for services, and remitted on their behalf. It is not final — they settle their own position at year end.','var(--warn)')}
+          ${item('Corporate income tax provision',cit,'quarterly',
+            'On profit, once there is profit. At the current burn there is none, so this is a provision only.','var(--warn)')}
+        </tbody></table></div>`)}
+
+      <div style="margin-top:14px">${this.card(`
+        <div style="display:flex;gap:13px;align-items:flex-start">
+          <span style="width:10px;height:10px;border-radius:50%;background:var(--alert);box-shadow:0 0 12px var(--alert);margin-top:5px;animation:pulse 1.8s ease-in-out infinite"></span>
+          <div style="flex:1">
+            <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--alert)">Not built yet — and it is the law</div>
+            <div style="font-family:var(--serif);font-size:19px;color:var(--ink-hi);margin-top:7px">JoFotara e-invoicing</div>
+            <div style="font-size:12.5px;line-height:1.75;color:var(--ink);margin-top:9px">
+              Since <b>1 April 2025</b> every invoice in Jordan — B2B, B2C and B2G alike — must be
+              cleared through the national e-invoicing system in real time before it is issued.
+              No sector is exempt. An invoice raised outside it is <b>not a valid tax document</b>,
+              and the fine reaches <b>JD 500 per violation</b>.
+              <br><br>
+              Every ride receipt this app sends is an invoice. At
+              <b>${m.rows.length} rides a week</b> that is
+              <b style="color:var(--alert)">${(m.rows.length*4.33).toFixed(0)} invoices a month</b>
+              currently issued outside the system. This needs a JoFotara integration before
+              the first real rider, not after.
+            </div>
+          </div>
+        </div>`)}</div>`;
+  },
+
+  // ── does the bank agree with the ledger ───────────────────────────
+  acctRecon(){
+    const m=this.money();
+    const cashRides=m.rows.filter(x=>x.r.method==='cash');
+    const digital=m.rows.filter(x=>x.r.method!=='cash');
+    const expected=m.sum(x=>x.m.gross,digital)-m.psp;
+    const failed=m.sum(x=>x.m.gross,m.failed);
+    const settled=expected-failed;
+    const perDriver={};
+    for(const x of cashRides){
+      perDriver[x.r.driver]=(perDriver[x.r.driver]||0)+x.m.cashOwedToUs;
+    }
+    const cashRows=Object.entries(perDriver).sort((a,b)=>b[1]-a[1]).map(([id,v])=>{
+      const d=DB.drivers.find(x=>x.id===id)||{code:id,name:id};
+      return `<tr><td class="mono" style="font-size:11px;color:var(--gold-hi)">${d.code}</td>
+        <td>${d.name}</td>
+        <td class="mono" style="color:var(--warn)">JD ${v.toFixed(2)}</td>
+        <td class="mono" style="font-size:11px;color:var(--muted)">deducted from next payout</td></tr>`;}).join('');
+    const line=(l,v,note,color)=>`<div style="display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid rgba(240,232,214,.06)">
+      <div><span style="font-size:12.5px">${l}</span>${note?`<div style="font-size:10.5px;color:var(--muted);margin-top:2px">${note}</div>`:''}</div>
+      <span class="mono" style="color:${color||'var(--ink)'};white-space:nowrap">JD ${v.toFixed(2)}</span></div>`;
+    return `
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat('JD '+settled.toFixed(2),'Should be in the bank','var(--mint)','digital, net of fees')}
+        ${this.stat('JD '+m.cashOwed.toFixed(2),'Held by chauffeurs','var(--warn)','our cut of cash rides')}
+        ${this.stat('JD '+DB.finance.walletFloat.toFixed(2),'Rider money we hold','var(--ice)','a liability, not revenue')}
+        ${this.stat(m.failed.length,'Unsettled',m.failed.length?'var(--alert)':'var(--mint)','JD '+failed.toFixed(2))}
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start">
+        ${this.card(`
+          <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Card settlement to bank</div>
+          ${line('Digital rides billed',m.sum(x=>x.m.gross,digital),digital.length+' rides')}
+          ${line('Less: processor fees',-m.psp,'2.4% + 0.10 on cards, 0.4% + 0.02 on CliQ','var(--alert)')}
+          ${line('Less: captures that failed',-failed,m.failed.length+' rides completed but never collected','var(--alert)')}
+          ${line('Expected in the bank',settled,'','var(--mint)')}
+          <div style="font-size:11px;color:var(--muted);margin-top:12px;line-height:1.6">
+            Settlement is T+2 for cards and same-day for CliQ, so the bank will lag this figure by
+            two days. Anything still missing on day three is a real problem, not a timing one.
+          </div>`)}
+        ${this.card(`
+          <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:12px">Cash held by chauffeurs · ${cashRides.length} rides</div>
+          <div style="overflow-x:auto"><table>
+            <thead><tr><th>Ref</th><th>Chauffeur</th><th>Owes us</th><th>Recovery</th></tr></thead>
+            <tbody>${cashRows}</tbody></table></div>
+          <div style="font-size:11px;color:var(--muted);margin-top:12px;line-height:1.6">
+            This is the only receivable in the business that can walk out of the door. A chauffeur
+            who stops driving with a balance owing takes it with him.
+          </div>`)}
+      </div>`;
+  },
+
+  // ── closing the month ─────────────────────────────────────────────
+  acctClose(){
+    const m=this.money();
+    const done=DB.finance.close;
+    const rows=done.map((c,i)=>`<tr>
+      <td style="width:34px">${c.done?'<span style="color:var(--mint)">✓</span>':'<span style="color:var(--muted)">○</span>'}</td>
+      <td>${c.task}<div style="font-size:10.5px;color:var(--muted);margin-top:2px">${c.why}</div></td>
+      <td class="mono" style="font-size:11px;color:var(--muted)">${c.owner}</td>
+      <td style="text-align:right">${c.done?this.pill('DONE','var(--mint)'):this.btn('Mark done',`C.closeStep(${i})`)}</td>
+    </tr>`).join('');
+    const pct=Math.round(done.filter(c=>c.done).length/done.length*100);
+    return `
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat(pct+'%','Close progress',pct===100?'var(--mint)':'var(--warn)',done.filter(c=>c.done).length+' of '+done.length)}
+        ${this.stat('JD '+(m.ourGross-m.sum(x=>x.m.gst)).toFixed(0),'Revenue to book','var(--gold-hi)','week to date')}
+        ${this.stat(m.rows.length,'Rides to reconcile','var(--ink-hi)')}
+        ${this.stat(DB.finance.locked?'Locked':'Open',DB.finance.locked?'Period':'Period',DB.finance.locked?'var(--mint)':'var(--warn)')}
+      </div>
+      ${this.card(`
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap">
+          <span class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)">Month-end checklist</span>
+          <div style="display:flex;gap:7px">
+            ${this.btn('Export journal (CSV)','C.exportJournal()')}
+            ${this.btn(DB.finance.locked?'Reopen the period':'Lock the period','C.togglePeriod()',DB.finance.locked?undefined:'primary')}
+          </div>
+        </div>
+        <div style="overflow-x:auto"><table><tbody>${rows}</tbody></table></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:13px;line-height:1.6">
+          Locking stops anyone editing a ride, a cost or a payout inside a closed period. It is the
+          difference between books an auditor accepts and a spreadsheet.
+        </div>`)}`;
+  },
+
+  closeStep(i){
+    const c=DB.finance.close[i]; c.done=!c.done;
+    this.log('close.step',`${c.task} ${c.done?'done':'reopened'}`);
+    this.render();
+  },
+  togglePeriod(){
+    const open=!DB.finance.locked;
+    if(open && DB.finance.close.some(c=>!c.done)){
+      this.say('Finish the checklist before locking the period','var(--alert)'); return;
+    }
+    DB.finance.locked=open;
+    this.log('close.'+(open?'lock':'reopen'),'period');
+    this.say(open?'Period locked — nothing inside it can be edited':'Period reopened',open?'var(--mint)':'var(--warn)');
+    this.render();
+  },
+  exportJournal(){
+    this.log('close.export','journal CSV');
+    this.say(`Journal for ${this.money().rows.length} rides queued — emailed as CSV`,'var(--ice)');
+  },
+
+  // ── THE BOOKS ─────────────────────────────────────────────────────
+  // Six desks, one ledger. Every figure below is computed from RIDE_LEDGER
+  // and the cost table — there is no second copy of any number.
+  financeTab:'flow',
+
+  money(){
+    const rows=RIDE_LEDGER.map(r=>({r,m:rideMoney(r)}));
+    const sum=(f,list)=>Math.round((list||rows).reduce((a,x)=>a+f(x),0)*100)/100;
+    const gross=sum(x=>x.m.gross);
+    const ourGross=sum(x=>x.m.ourGross);
+    const psp=sum(x=>x.m.psp);
+    const bonus=sum(x=>x.m.bonus);
+    const promo=sum(x=>x.m.promo);
+    const refunds=sum(x=>x.m.refunded);
+    const ourNet=sum(x=>x.m.ourNet);
+    const tips=sum(x=>x.m.tip);
+    const payable=sum(x=>x.m.payable);
+    const cashOwed=sum(x=>x.m.cashOwedToUs);
+    const byMethod={};
+    for(const x of rows){
+      const k=x.r.method;
+      byMethod[k]=byMethod[k]||{n:0,gross:0,fees:0,net:0};
+      byMethod[k].n++; byMethod[k].gross+=x.m.gross; byMethod[k].fees+=x.m.psp; byMethod[k].net+=x.m.ourNet;
+    }
+    const costs=DB.finance.costs.reduce((a,c)=>a+(c.per==='month'?c.amount:c.amount*30),0);
+    const weeklyCost=costs/4.33;
+    return {rows,sum,gross,ourGross,psp,bonus,promo,refunds,ourNet,tips,payable,cashOwed,
+      byMethod,monthlyCost:costs,weeklyCost,
+      effective: gross?ourNet/gross:0,
+      gst: Math.round(ourNet*RATES.gstPct*100)/100,
+      profit: Math.round((ourNet-weeklyCost)*100)/100,
+      failed: rows.filter(x=>x.r.failed),
+    };
+  },
+
+  viewFinance(){
+    const t=this.financeTab;
+    const tab=(v,l)=>`<button onclick="C.financeTab='${v}';C.render()" style="padding:8px 15px;border-radius:999px;font-size:11.5px;white-space:nowrap;
+      border:1px solid ${t===v?'var(--gold)':'var(--faint)'};color:${t===v?'var(--gold-hi)':'var(--muted)'};
+      background:${t===v?'color-mix(in srgb,var(--gold) 10%,transparent)':'transparent'}">${l}</button>`;
+    const body = t==='rides'?this.finRides() : t==='payments'?this.finPayments()
+      : t==='drivers'?this.finDrivers() : t==='pnl'?this.finPnl()
+      : t==='runway'?this.finRunway() : this.finFlow();
+    return `${this.h('The books','Every dinar that moved this week — where it came from, what we kept, and what we still owe.')}
+      <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+        ${tab('flow','Money flow')}${tab('rides','Every ride')}${tab('payments','Cash & cards')}
+        ${tab('drivers','Chauffeurs')}${tab('pnl','Profit & loss')}${tab('runway','Runway')}
+      </div>${body}`;
+  },
+
+  // ── where every dinar is right now ────────────────────────────────
+  finFlow(){
+    const m=this.money();
+    const cash=m.byMethod.cash||{n:0,gross:0};
+    const cardN=m.rows.length-cash.n;
+    const step=(label,value,note,color,pct)=>`
+      <div style="display:grid;grid-template-columns:190px 1fr 110px;gap:14px;align-items:center;padding:13px 0;border-bottom:1px solid rgba(240,232,214,.06)">
+        <div><div style="font-size:13px">${label}</div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:2px">${note}</div></div>
+        <div style="height:9px;background:var(--bg-2);border-radius:5px;overflow:hidden">
+          <div style="width:${Math.max(1,pct).toFixed(1)}%;height:100%;background:${color};border-radius:5px"></div></div>
+        <div class="mono" style="text-align:right;color:${color}">JD ${value.toFixed(2)}</div>
+      </div>`;
+    const g=m.gross;
+    return `
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat('JD '+g.toFixed(0),'Rides billed','var(--ink-hi)',m.rows.length+' rides this week')}
+        ${this.stat('JD '+m.ourNet.toFixed(0),'We actually kept','var(--gold-hi)',(m.effective*100).toFixed(1)+'% of the fare')}
+        ${this.stat('JD '+m.payable.toFixed(0),'Owed to chauffeurs','var(--ice)','their share + tips + bonuses')}
+        ${this.stat('JD '+m.cashOwed.toFixed(0),'Cash they owe us','var(--warn)',cash.n+' cash rides')}
+        ${this.stat((m.profit>=0?'JD ':'−JD ')+Math.abs(m.profit).toFixed(0),'Profit this week',m.profit>=0?'var(--mint)':'var(--alert)','after every cost')}
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 340px;gap:14px;align-items:start">
+        ${this.card(`
+          <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">
+            Follow the money · one week</div>
+          ${step('Riders paid',g,'what was charged, after promos','var(--ink-hi)',100)}
+          ${step('To the chauffeurs',m.gross-m.ourGross,'their 75% of every fare','var(--ice)',(m.gross-m.ourGross)/g*100)}
+          ${step('Tips, passed through',m.tips,'we take nothing from a tip','var(--ice)',m.tips/g*100)}
+          ${step('Our 25%',m.ourGross,'before anything comes out of it','var(--gold-hi)',m.ourGross/g*100)}
+          ${step('− card & CliQ fees',m.psp,'cash rides cost us nothing here','var(--alert)',m.psp/g*100)}
+          ${step('− silence bonuses',m.bonus,'the thing riders are paying for','var(--alert)',m.bonus/g*100)}
+          ${step('− promo discounts',m.promo,'funded by us, not the chauffeur','var(--alert)',m.promo/g*100)}
+          ${step('− refunds',m.refunds,'disputes and goodwill','var(--alert)',m.refunds/g*100)}
+          <div style="display:grid;grid-template-columns:190px 1fr 110px;gap:14px;align-items:center;padding:15px 0 4px">
+            <div><div style="font-size:14px;color:var(--gold-hi)">What we kept</div>
+              <div style="font-size:10.5px;color:var(--muted);margin-top:2px">before running costs</div></div>
+            <div style="height:9px;background:var(--bg-2);border-radius:5px;overflow:hidden">
+              <div style="width:${(m.ourNet/g*100).toFixed(1)}%;height:100%;background:linear-gradient(90deg,var(--gold-hi),var(--gold-deep));border-radius:5px"></div></div>
+            <div class="mono" style="text-align:right;font-size:15px;color:var(--gold-hi)">JD ${m.ourNet.toFixed(2)}</div>
+          </div>`)}
+
+        <div style="display:flex;flex-direction:column;gap:14px">
+          ${this.card(`
+            <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)">The number that matters</div>
+            <div class="mono" style="font-size:36px;color:var(--gold-hi);margin:10px 0 2px">${(m.effective*100).toFixed(1)}%</div>
+            <div style="font-size:12px;color:var(--muted)">is what we really keep</div>
+            <div style="height:1px;background:var(--faint);margin:14px 0"></div>
+            <div style="font-size:12px;color:var(--ink);line-height:1.65">
+              We charge a <b>25%</b> commission. After card fees, silence bonuses, promos and
+              refunds, <b>${(m.effective*100).toFixed(1)}%</b> of the fare is left.
+              The gap — JD ${(m.ourGross-m.ourNet).toFixed(2)} this week — is the real cost of the promise.
+            </div>`)}
+          ${this.card(`
+            <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:12px">Cash versus everything else</div>
+            <div style="display:flex;height:12px;border-radius:6px;overflow:hidden;margin-bottom:12px">
+              <div style="width:${(cash.n/m.rows.length*100).toFixed(1)}%;background:var(--warn)"></div>
+              <div style="flex:1;background:var(--ice)"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:12px">
+              <span style="color:var(--warn)">${cash.n} cash · ${(cash.n/m.rows.length*100).toFixed(0)}%</span>
+              <span style="color:var(--ice)">${cardN} digital · ${(cardN/m.rows.length*100).toFixed(0)}%</span>
+            </div>
+            <div style="font-size:11px;color:var(--muted);margin-top:12px;line-height:1.6">
+              Every cash ride hands the chauffeur the whole fare, so our 25% becomes a debt he
+              has to settle. <b style="color:var(--warn)">JD ${m.cashOwed.toFixed(2)}</b> is out there right now.
+            </div>`)}
+          ${this.card(`
+            <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:10px">Also owed</div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;padding:6px 0"><span style="color:var(--muted)">GST on our fee (16%)</span><span class="mono">JD ${m.gst.toFixed(2)}</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;padding:6px 0"><span style="color:var(--muted)">Captures that failed</span><span class="mono" style="color:var(--alert)">${m.failed.length} · JD ${m.sum(x=>x.m.gross,m.failed).toFixed(2)}</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;padding:6px 0"><span style="color:var(--muted)">Running costs, weekly</span><span class="mono" style="color:var(--alert)">JD ${m.weeklyCost.toFixed(2)}</span></div>`)}
+        </div>
+      </div>`;
+  },
+
+  // ── every ride, and what we took from it ──────────────────────────
+  finRides(){
+    const m=this.money();
+    const f=this.rideFilter||'all';
+    const list=m.rows.filter(x=>
+      f==='all'?true : f==='cash'?x.r.method==='cash' : f==='digital'?x.r.method!=='cash'
+      : f==='surge'?x.r.surge>1 : f==='promo'?x.r.promo>0 : f==='failed'?x.r.failed : true);
+    const chip=(v,l,n)=>`<button onclick="C.rideFilter='${v}';C.render()" style="padding:7px 13px;border-radius:999px;font-size:11px;white-space:nowrap;
+      border:1px solid ${f===v?'var(--gold)':'var(--faint)'};color:${f===v?'var(--gold-hi)':'var(--muted)'}">${l} · ${n}</button>`;
+    const rows=list.slice(0,60).map(x=>{
+      const mm=x.m, r=x.r;
+      const mCol={cash:'var(--warn)',visa:'var(--ice)',apple:'var(--ink)',cliq:'var(--mint)'}[r.method];
+      return `<tr onclick="C.rideSel=C.rideSel==='${r.code}'?null:'${r.code}';C.render()" style="cursor:pointer">
+        <td class="mono" style="font-size:11px;color:var(--gold-hi)">${r.code}</td>
+        <td style="font-size:11.5px">${r.from} → ${r.to}
+          <div style="font-size:10px;color:var(--muted)">${r.day} · ${r.mode.replace('_',' ')}${r.tier!=='—'?' · '+r.tier:''}${r.surge>1?' · '+r.surge+'× surge':''}</div></td>
+        <td>${this.pill(r.method.toUpperCase(),mCol)}</td>
+        <td class="mono">${mm.gross.toFixed(2)}</td>
+        <td class="mono" style="color:var(--ice)">${mm.driverShare.toFixed(2)}</td>
+        <td class="mono" style="color:var(--gold-hi)">${mm.ourGross.toFixed(2)}</td>
+        <td class="mono" style="color:var(--alert)">${(mm.psp+mm.bonus+mm.promo)>0?'−'+(mm.psp+mm.bonus+mm.promo).toFixed(2):'—'}</td>
+        <td class="mono" style="color:${mm.ourNet>0?'var(--mint)':'var(--alert)'}">${mm.ourNet.toFixed(2)}</td>
+        <td class="mono" style="color:${mm.effective<0.15?'var(--alert)':mm.effective<0.2?'var(--warn)':'var(--mint)'}">${(mm.effective*100).toFixed(0)}%</td>
+        <td>${r.failed?this.pill('CAPTURE FAILED','var(--alert)'):r.refunded?this.pill('REFUNDED','var(--warn)'):''}</td>
+      </tr>`;}).join('');
+    const lg=m.sum(x=>x.m.gross,list), ln=m.sum(x=>x.m.ourNet,list);
+    const detail=this.rideSel?this.rideCard(this.rideSel):'';
+    return `${detail?`<div style="margin-bottom:14px">${detail}</div>`:''}
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat(list.length,'Rides shown','var(--ink-hi)')}
+        ${this.stat('JD '+lg.toFixed(0),'Billed','var(--ink-hi)')}
+        ${this.stat('JD '+ln.toFixed(0),'We kept','var(--gold-hi)')}
+        ${this.stat(lg?(ln/lg*100).toFixed(1)+'%':'—','Real cut',(ln/lg)<0.18?'var(--warn)':'var(--mint)')}
+        ${this.stat('JD '+(list.length?lg/list.length:0).toFixed(2),'Average fare','var(--ice)')}
+      </div>
+      <div style="display:flex;gap:7px;margin-bottom:13px;flex-wrap:wrap">
+        ${chip('all','All',m.rows.length)}
+        ${chip('cash','Cash',m.rows.filter(x=>x.r.method==='cash').length)}
+        ${chip('digital','Digital',m.rows.filter(x=>x.r.method!=='cash').length)}
+        ${chip('surge','Surge',m.rows.filter(x=>x.r.surge>1).length)}
+        ${chip('promo','Promo',m.rows.filter(x=>x.r.promo>0).length)}
+        ${chip('failed','Failed',m.rows.filter(x=>x.r.failed).length)}
+      </div>
+      ${this.card(`<div style="overflow-x:auto"><table>
+        <thead><tr><th>Ride</th><th>Route</th><th>Paid by</th><th>Fare</th><th>Chauffeur</th>
+        <th>Our 25%</th><th>Costs</th><th>We kept</th><th>Real cut</th><th></th></tr></thead>
+        <tbody>${rows}</tbody></table></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:12px">
+          Showing ${Math.min(60,list.length)} of ${list.length}. "Costs" is the card fee, the silence
+          bonus and any promo we funded — all of it out of our own 25%.</div>`,'16px')}`;
+  },
+
+  // ── cash and cards ────────────────────────────────────────────────
+  finPayments(){
+    const m=this.money();
+    const label={cash:'Cash',visa:'Visa / Mastercard',apple:'Apple Pay',cliq:'CliQ'};
+    const col={cash:'var(--warn)',visa:'var(--ice)',apple:'var(--ink-hi)',cliq:'var(--mint)'};
+    const rows=Object.entries(m.byMethod).sort((a,b)=>b[1].gross-a[1].gross).map(([k,v])=>`<tr>
+      <td>${this.pill(label[k].toUpperCase(),col[k])}</td>
+      <td class="mono">${v.n}</td>
+      <td class="mono" style="color:var(--muted)">${(v.n/m.rows.length*100).toFixed(1)}%</td>
+      <td class="mono">JD ${v.gross.toFixed(2)}</td>
+      <td class="mono" style="color:${v.fees?'var(--alert)':'var(--mint)'}">${v.fees?'JD '+v.fees.toFixed(2):'nothing'}</td>
+      <td class="mono" style="color:var(--muted)">${v.gross?(v.fees/v.gross*100).toFixed(2)+'%':'0%'}</td>
+      <td class="mono" style="color:var(--gold-hi)">JD ${v.net.toFixed(2)}</td>
+    </tr>`).join('');
+    const cash=m.byMethod.cash||{n:0,gross:0};
+    const failRate=m.rows.filter(x=>x.r.method!=='cash').length
+      ? m.failed.length/m.rows.filter(x=>x.r.method!=='cash').length*100 : 0;
+    return `
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat(cash.n,'Cash rides','var(--warn)',(cash.n/m.rows.length*100).toFixed(0)+'% of all rides')}
+        ${this.stat(m.rows.length-cash.n,'Digital rides','var(--ice)',((m.rows.length-cash.n)/m.rows.length*100).toFixed(0)+'%')}
+        ${this.stat('JD '+m.psp.toFixed(2),'Fees paid','var(--alert)',(m.psp/m.gross*100).toFixed(2)+'% of everything billed')}
+        ${this.stat(failRate.toFixed(1)+'%','Capture failures',failRate>2?'var(--warn)':'var(--mint)',m.failed.length+' rides')}
+      </div>
+      ${this.card(`
+        <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:12px">How riders paid</div>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>Method</th><th>Rides</th><th>Share</th><th>Billed</th><th>Fees</th><th>Fee rate</th><th>We kept</th></tr></thead>
+          <tbody>${rows}</tbody></table></div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:14px;line-height:1.65">
+          CliQ costs a fraction of a card and settles the same day — every rider moved from Visa to
+          CliQ is money kept. Cash costs nothing in fees but creates
+          <b style="color:var(--warn)">JD ${m.cashOwed.toFixed(2)}</b> of debt from chauffeurs and
+          is the reason drivers still ask "cash or card?" — the question this company exists to delete.
+        </div>`,'16px')}
+      <div style="margin-top:14px">${this.card(`
+        <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:12px">Money that did not land</div>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>Ride</th><th>Paid by</th><th>Amount</th><th>What happened</th><th></th></tr></thead>
+          <tbody>${m.failed.map(x=>`<tr>
+            <td class="mono" style="font-size:11px">${x.r.code}</td>
+            <td>${this.pill(x.r.method.toUpperCase(),col[x.r.method])}</td>
+            <td class="mono" style="color:var(--alert)">JD ${x.m.gross.toFixed(2)}</td>
+            <td style="font-size:11.5px;color:var(--muted)">Ride completed, chauffeur paid — the card declined at capture</td>
+            <td style="text-align:right">${this.btn('Chase',`C.chasePayment('${x.r.code}')`)}</td>
+          </tr>`).join('')||'<tr><td colspan="5" style="color:var(--mint);padding:16px">Everything was collected.</td></tr>'}</tbody></table></div>`,'16px')}</div>`;
+  },
+
+  // ── what each chauffeur is worth, and what he owes ────────────────
+  finDrivers(){
+    const m=this.money();
+    const per={};
+    for(const x of m.rows){
+      const d=x.r.driver;
+      per[d]=per[d]||{rides:0,gross:0,earned:0,bonus:0,tips:0,cashOwed:0,ourNet:0};
+      per[d].rides++; per[d].gross+=x.m.gross; per[d].earned+=x.m.payable;
+      per[d].bonus+=x.m.bonus; per[d].tips+=x.m.tip;
+      per[d].cashOwed+=x.m.cashOwedToUs; per[d].ourNet+=x.m.ourNet;
+    }
+    const rows=Object.entries(per).sort((a,b)=>b[1].ourNet-a[1].ourNet).map(([id,v])=>{
+      const d=DB.drivers.find(x=>x.id===id)||{code:id,name:id};
+      return `<tr>
+        <td class="mono" style="font-size:11px;color:var(--gold-hi)">${d.code}</td>
+        <td>${d.name}<div style="font-size:10px;color:var(--muted)">${v.rides} rides</div></td>
+        <td class="mono">JD ${v.gross.toFixed(2)}</td>
+        <td class="mono" style="color:var(--ice)">JD ${v.earned.toFixed(2)}</td>
+        <td class="mono" style="color:var(--mint)">JD ${v.bonus.toFixed(2)}</td>
+        <td class="mono" style="color:var(--mint)">JD ${v.tips.toFixed(2)}</td>
+        <td class="mono" style="color:${v.cashOwed>0?'var(--warn)':'var(--muted)'}">${v.cashOwed>0?'JD '+v.cashOwed.toFixed(2):'—'}</td>
+        <td class="mono" style="color:var(--gold-hi)">JD ${v.ourNet.toFixed(2)}</td>
+        <td style="text-align:right">${this.btn('Open',`C.tab='home';C.sel='${id}';C.render()`)}</td>
+      </tr>`;}).join('');
+    const owedUs=Object.values(per).reduce((a,v)=>a+v.cashOwed,0);
+    const payable=Object.values(per).reduce((a,v)=>a+v.earned,0);
+    return `
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat('JD '+payable.toFixed(0),'We owe them','var(--ice)','fares, tips and bonuses')}
+        ${this.stat('JD '+owedUs.toFixed(0),'They owe us','var(--warn)','commission on cash rides')}
+        ${this.stat('JD '+(payable-owedUs).toFixed(0),'Net to settle','var(--ink-hi)','if we netted it off today')}
+        ${this.stat('JD '+m.bonus.toFixed(0),'Silence bonuses','var(--mint)','paid for staying quiet')}
+      </div>
+      ${this.card(`<div style="overflow-x:auto"><table>
+        <thead><tr><th>Ref</th><th>Chauffeur</th><th>Billed</th><th>He earned</th><th>Bonus</th>
+        <th>Tips</th><th>Owes us cash</th><th>We kept</th><th></th></tr></thead>
+        <tbody>${rows}</tbody></table></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:12px">
+          "Owes us cash" is our 25% on rides where the rider paid the chauffeur directly. It is
+          deducted from his next payout automatically — but if he stops driving, it walks away with him.
+        </div>`,'16px')}`;
+  },
+
+  // ── profit and loss ───────────────────────────────────────────────
+  finPnl(){
+    const m=this.money();
+    const wk=v=>'JD '+v.toFixed(2);
+    const line=(label,value,note,strong,color)=>`
+      <div style="display:flex;justify-content:space-between;gap:16px;padding:${strong?'13px 0':'9px 0'};
+        border-bottom:1px solid rgba(240,232,214,.06)">
+        <div><span style="font-size:${strong?'14px':'12.5px'};color:${strong?'var(--ink-hi)':'var(--ink)'}">${label}</span>
+          ${note?`<div style="font-size:10.5px;color:var(--muted);margin-top:2px">${note}</div>`:''}</div>
+        <span class="mono" style="font-size:${strong?'15px':'12.5px'};color:${color||'var(--ink)'};white-space:nowrap">${value}</span>
+      </div>`;
+    const costRows=DB.finance.costs.map(c=>{
+      const weekly=(c.per==='month'?c.amount:c.amount*30)/4.33;
+      return `<tr>
+        <td>${c.name}${c.note?`<div style="font-size:10px;color:var(--muted)">${c.note}</div>`:''}</td>
+        <td class="mono" style="color:var(--alert)">JD ${c.amount.toLocaleString()}</td>
+        <td class="mono" style="font-size:11px;color:var(--muted)">per ${c.per}</td>
+        <td class="mono" style="color:var(--muted)">JD ${weekly.toFixed(2)}/wk</td>
+        <td style="text-align:right;white-space:nowrap">${this.btn('Edit',`C.editCost('${c.id}')`)} ${this.btn('Remove',`C.removeCost('${c.id}')`,'danger')}</td>
+      </tr>`;}).join('');
+    return `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start">
+        ${this.card(`
+          <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">This week</div>
+          ${line('Rides billed',wk(m.gross),m.rows.length+' rides',true)}
+          ${line('Paid to chauffeurs','−'+wk(m.gross-m.ourGross),'their 75%','','var(--ice)')}
+          ${line('Commission earned',wk(m.ourGross),'our 25% of every fare',true,'var(--gold-hi)')}
+          ${line('Card & CliQ fees','−'+wk(m.psp),'','','var(--alert)')}
+          ${line('Silence bonuses','−'+wk(m.bonus),'','','var(--alert)')}
+          ${line('Promo discounts','−'+wk(m.promo),'acquisition, really','','var(--alert)')}
+          ${line('Refunds','−'+wk(m.refunds*RATES.takeRate),'our share of what we gave back','','var(--alert)')}
+          ${line('Net revenue',wk(m.ourNet),(m.effective*100).toFixed(1)+'% of everything billed',true,'var(--gold-hi)')}
+          ${line('Running costs','−'+wk(m.weeklyCost),'from the table beside this','','var(--alert)')}
+          ${line(m.profit>=0?'Profit':'Loss',(m.profit>=0?'':'−')+'JD '+Math.abs(m.profit).toFixed(2),
+            m.profit>=0?'':'the licence is JD '+(8333/4.33).toFixed(0)+' of this',true,m.profit>=0?'var(--mint)':'var(--alert)')}
+          ${line('GST owed on our fee','−'+wk(m.gst),'16%, Jordan','','var(--warn)')}`)}
+
+        ${this.card(`
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap">
+            <span class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)">What it costs to run</span>
+            ${this.btn('Add a cost','C.addCost()','primary')}
+          </div>
+          <div style="overflow-x:auto"><table>
+            <thead><tr><th>Cost</th><th>Amount</th><th>Every</th><th>Weekly</th><th></th></tr></thead>
+            <tbody>${costRows}</tbody></table></div>
+          <div style="font-size:11px;color:var(--muted);margin-top:13px;line-height:1.6">
+            JD ${m.monthlyCost.toLocaleString()} a month. Anything you add here lands in the
+            statement immediately — this is the only place costs are entered.
+          </div>`)}
+      </div>`;
+  },
+
+  // ── how long the money lasts ──────────────────────────────────────
+  finRunway(){
+    const m=this.money();
+    const cash=DB.finance.bank;
+    const weeklyBurn=m.weeklyCost-m.ourNet;
+    const monthlyBurn=weeklyBurn*4.33;
+    const months=monthlyBurn>0?cash/monthlyBurn:Infinity;
+    const ridesNeeded=Math.ceil(m.weeklyCost/(m.ourNet/m.rows.length));
+    const growth=(ridesNeeded/m.rows.length-1)*100;
+    return `
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat('JD '+cash.toLocaleString(),'In the bank','var(--ink-hi)')}
+        ${this.stat((weeklyBurn>0?'−JD ':'+JD ')+Math.abs(weeklyBurn).toFixed(0),'Every week',weeklyBurn>0?'var(--alert)':'var(--mint)')}
+        ${this.stat(months===Infinity?'∞':months.toFixed(1),'Months left',months<6?'var(--alert)':months<12?'var(--warn)':'var(--mint)',months===Infinity?'profitable':'at this burn')}
+        ${this.stat(ridesNeeded,'Rides a week to break even','var(--gold-hi)',(growth>0?'+':'')+growth.toFixed(0)+'% on today')}
+      </div>
+      ${this.card(`
+        <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:14px">What breaks even looks like</div>
+        <div style="font-size:13.5px;line-height:1.85;color:var(--ink)">
+          Every ride leaves <b style="color:var(--gold-hi)">JD ${(m.ourNet/m.rows.length).toFixed(2)}</b> in the
+          company after the chauffeur, the card fee and the bonus. Running the company costs
+          <b style="color:var(--alert)">JD ${m.weeklyCost.toFixed(0)}</b> a week, so break-even is
+          <b>${ridesNeeded} rides a week</b> — about <b>${Math.ceil(ridesNeeded/7)} a day</b>.
+          Today you are doing <b>${m.rows.length}</b>.
+          <br><br>
+          The licence alone is JD ${(8333/4.33).toFixed(0)} of that weekly cost. Without it you would
+          break even at <b>${Math.ceil((m.weeklyCost-8333/4.33)/(m.ourNet/m.rows.length))} rides a week</b> —
+          which you already pass. The business works; the regulator is the mountain.
+          <br><br>
+          Every point of effective take rate you win back is worth about
+          <b style="color:var(--mint)">JD ${(m.gross*0.01).toFixed(2)}</b> a week at today's volume.
+          Moving riders off cards and onto CliQ is the cheapest point available.
+        </div>`)}`;
+  },
+
+  addCost(){
+    const name=prompt('What is the cost?'); if(!name||!name.trim()) return;
+    const amt=parseFloat(prompt('How much, in JOD?')||'');
+    if(!isFinite(amt)||amt<=0){ this.say('That is not an amount','var(--alert)'); return; }
+    const per=(prompt('Per month or per day? (month/day)','month')||'month').toLowerCase()==='day'?'day':'month';
+    DB.finance.costs.push({id:'c'+Date.now(),name:name.trim(),amount:amt,per,note:''});
+    this.log('finance.cost_add',`${name.trim()} JD ${amt}/${per}`);
+    this.say(`Added ${name.trim()} — JD ${amt} per ${per}`,'var(--mint)'); this.render();
+  },
+  editCost(id){
+    const c=DB.finance.costs.find(x=>x.id===id);
+    const amt=parseFloat(prompt(`${c.name} — new amount in JOD`,String(c.amount))||'');
+    if(!isFinite(amt)||amt<0){ this.say('That is not an amount','var(--alert)'); return; }
+    const was=c.amount; c.amount=amt;
+    this.log('finance.cost_edit',`${c.name} JD ${was} → ${amt}`);
+    this.say(`${c.name} is now JD ${amt} per ${c.per}`,'var(--gold-hi)'); this.render();
+  },
+  removeCost(id){
+    const i=DB.finance.costs.findIndex(x=>x.id===id); const c=DB.finance.costs[i];
+    if(!confirm(`Remove "${c.name}" from the books?`)) return;
+    DB.finance.costs.splice(i,1);
+    this.log('finance.cost_remove',c.name);
+    this.say(`${c.name} removed`,'var(--warn)'); this.render();
+  },
+  payDriver(id){
+    const p=DB.finance.payouts.find(x=>x.driver===id);
+    const d=DB.drivers.find(x=>x.id===id);
+    if(p.owed<=0){ this.say('Nothing owed','var(--muted)'); return; }
+    this.log('finance.payout',`${d.code} JD ${p.owed.toFixed(2)}`);
+    this.say(`JD ${p.owed.toFixed(2)} sent to ${d.name} — ${d.code}`,'var(--mint)');
+    p.owed=0; p.lastPaid=Date.now(); this.render();
+  },
+  payAll(){
+    const total=DB.finance.payouts.reduce((a,p)=>a+p.owed,0);
+    if(total<=0){ this.say('Everyone is paid','var(--mint)'); return; }
+    if(!confirm(`Send JD ${total.toFixed(2)} to ${DB.finance.payouts.filter(p=>p.owed>0).length} chauffeurs?`)) return;
+    DB.finance.payouts.forEach(p=>{ if(p.owed>0){ p.owed=0; p.lastPaid=Date.now(); } });
+    this.log('finance.payout_all',`JD ${total.toFixed(2)}`);
+    this.say(`JD ${total.toFixed(2)} paid out`,'var(--mint)'); this.render();
+  },
+  chasePayment(code){
+    const p=DB.finance.problems.find(x=>x.code===code);
+    this.log('finance.chase',`${code} JD ${p.amount.toFixed(2)}`);
+    this.say(`Retrying capture on ${code} — the rider is being asked for another card`,'var(--gold-hi)');
+  },
+
+
+  // ── IS THE APP ALRIGHT ────────────────────────────────────────────
+  // The page he asked for: everything that is broken or about to be, on one
+  // screen, worst first, with what it is costing while it stays broken.
+  viewHealth(){
+    const h=DB.health;
+    const open=h.errors.filter(e=>e.state!=='resolved');
+    const crit=open.filter(e=>e.sev==='critical');
+    const bad=h.services.filter(s=>s.state!=='ok');
+    const worst=Math.min(...h.services.map(s=>s.metric));
+    const rank={critical:0,high:1,normal:2,low:3};
+    const sevColor={critical:'var(--alert)',high:'var(--warn)',normal:'var(--ice)',low:'var(--muted)'};
+
+    const tiles=h.services.map(s=>{
+      const c = s.state==='ok'?'var(--mint)' : s.state==='degraded'?'var(--warn)':'var(--alert)';
+      return `<div style="background:linear-gradient(180deg,var(--card-2),var(--card));border:1px solid ${
+        s.state==='ok'?'var(--faint)':'color-mix(in srgb,'+c+' 45%,transparent)'};border-radius:13px;padding:14px">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="width:8px;height:8px;border-radius:50%;background:${c};box-shadow:0 0 8px ${c}${
+            s.state!=='ok'?';animation:pulse 1.8s ease-in-out infinite':''}"></span>
+          <span style="font-size:12.5px;flex:1">${s.name}</span>
+          <span class="mono" style="font-size:11px;color:${c}">${s.metric.toFixed(1)}%</span>
+        </div>
+        <div style="font-size:10.5px;color:var(--muted);margin-top:7px;line-height:1.5">${s.detail}</div>
+      </div>`;}).join('');
+
+    const rows=[...h.errors].sort((a,b)=>
+      (a.state==='resolved'?1:0)-(b.state==='resolved'?1:0) || rank[a.sev]-rank[b.sev] || b.at-a.at
+    ).map(e=>`<tr style="opacity:${e.state==='resolved'?.55:1}">
+      <td>${this.pill(e.sev.toUpperCase(),sevColor[e.sev])}</td>
+      <td><b style="font-weight:500">${e.msg}</b>
+        <div style="font-size:10.5px;color:var(--muted);margin-top:3px">${e.where} · ${e.build}</div>
+        <div style="font-size:10.5px;color:${e.state==='resolved'?'var(--muted)':'var(--warn)'};margin-top:3px">${e.impact}</div></td>
+      <td class="mono" style="color:${e.count>3?'var(--alert)':'var(--muted)'}">×${e.count}</td>
+      <td class="mono" style="font-size:11px;color:var(--muted)">${this.ago(e.at)}</td>
+      <td style="text-align:right;white-space:nowrap">
+        ${e.state==='open'?this.btn('Acknowledge',`C.ackError('${e.id}')`):
+          e.state==='ack'?this.btn('Mark fixed',`C.fixError('${e.id}')`,'primary'):
+          this.pill('FIXED','var(--mint)')}</td>
+    </tr>`).join('');
+
+    return `${this.h('Is the app alright?','Everything broken or bending, worst first — and what it costs while it stays that way.')}
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat(crit.length,'Critical now',crit.length?'var(--alert)':'var(--mint)',crit.length?'someone should be woken up':'nothing on fire')}
+        ${this.stat(open.length,'Open problems',open.length?'var(--warn)':'var(--mint)')}
+        ${this.stat(bad.length,'Services not healthy',bad.length?'var(--warn)':'var(--mint)',bad.length?bad.map(s=>s.name).join(', '):'all eight fine')}
+        ${this.stat(worst.toFixed(1)+'%','Weakest service',worst<98?'var(--warn)':'var(--mint)')}
+      </div>
+
+      ${crit.length?this.card(`
+        <div style="display:flex;gap:13px;align-items:flex-start">
+          <span style="width:10px;height:10px;border-radius:50%;background:var(--alert);box-shadow:0 0 12px var(--alert);margin-top:5px;animation:pulse 1.6s ease-in-out infinite"></span>
+          <div style="flex:1">
+            <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--alert)">Needs you now</div>
+            <div style="font-size:15px;margin-top:7px">${crit[0].msg}</div>
+            <div style="font-size:12px;color:var(--warn);margin-top:5px">${crit[0].impact}</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:5px">${crit[0].where} · ${crit[0].build} · ${this.ago(crit[0].at)} · seen ${crit[0].count}×</div>
+          </div>
+          ${this.btn('Acknowledge',`C.ackError('${crit[0].id}')`,'primary')}
+        </div>`):''}
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:11px;margin:14px 0">${tiles}</div>
+
+      ${this.card(`
+        <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:12px">
+          Everything that went wrong · ${h.errors.length} in 24 hours</div>
+        <table><thead><tr><th>Severity</th><th>Problem</th><th>Seen</th><th>When</th><th></th></tr></thead>
+        <tbody>${rows}</tbody></table>
+        <div style="font-size:11px;color:var(--muted);margin-top:13px;line-height:1.55">
+          Errors arrive here from the apps themselves. A critical one also sends you a push —
+          you should never learn about an outage from a rider.
+        </div>`)}`;
+  },
+
+  ackError(id){
+    const e=DB.health.errors.find(x=>x.id===id); e.state='ack';
+    this.log('health.ack',e.msg);
+    this.say('Acknowledged — it stays on the list until it is fixed','var(--gold-hi)'); this.render();
+  },
+  fixError(id){
+    const e=DB.health.errors.find(x=>x.id===id); e.state='resolved';
+    this.log('health.resolve',e.msg);
+    this.say('Marked fixed','var(--mint)'); this.render();
+  },
+
+
+  // ── ONE CHAUFFEUR, EVERYTHING WE KNOW ─────────────────────────────
+  driverCard(id){
+    const d=DB.drivers.find(x=>x.id===id); if(!d) return '';
+    const notes=(DB.driverNotes[id]||[]);
+    const reviews=(DB.driverReviews[id]||[]);
+    const owed=(DB.finance.payouts.find(p=>p.driver===id)||{owed:0}).owed;
+    const onRide=DB.live.find(r=>r.driver===d.name&&r.status!=='completed');
+    const trouble=DB.incidents.filter(i=>{
+      const r=DB.live.find(x=>x.code===i.code); return r&&r.driver===d.name;});
+    const badReviews=reviews.filter(r=>r.silence<=3);
+
+    const reviewRows=reviews.length?reviews.map(r=>`
+      <div style="padding:11px 0;border-bottom:1px solid rgba(240,232,214,.06)">
+        <div style="display:flex;gap:9px;align-items:center">
+          <span class="mono" style="font-size:11px;color:var(--gold-hi)">${'★'.repeat(r.stars)}</span>
+          <span class="mono" style="font-size:10px;color:${r.silence>=4?'var(--mint)':'var(--alert)'}">silence ${r.silence}/5</span>
+          <span class="mono" style="font-size:10px;color:var(--muted);margin-left:auto">${this.ago(r.at)}</span>
+        </div>
+        <div style="font-size:12px;margin-top:5px;color:var(--ink)">“${r.text}”</div>
+      </div>`).join(''):'<div style="font-size:12px;color:var(--muted);padding:10px 0">No reviews yet.</div>';
+
+    const noteRows=notes.length?notes.map(n=>`
+      <div style="padding:11px 0;border-bottom:1px solid rgba(240,232,214,.06)">
+        <div class="mono" style="font-size:10px;color:var(--muted)">${n.by} · ${this.ago(n.at)}</div>
+        <div style="font-size:12px;margin-top:4px">${n.text}</div>
+      </div>`).join(''):'<div style="font-size:12px;color:var(--muted);padding:10px 0">Nothing written down yet.</div>';
+
+    return this.card(`
+      <div style="display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap">
+        <div>
+          <div class="mono" style="font-size:11px;color:var(--gold-hi)">${d.code}</div>
+          <div style="font-family:var(--serif);font-size:24px;color:var(--ink-hi);margin-top:4px">${d.name}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">${d.car} · ${d.plate} · ${d.phone}</div>
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap">
+          ${this.btn('Call',`C.callDriver('${d.code}')`)}
+          ${this.btn('Edit details',`C.editDriver('${d.id}')`)}
+          ${this.btn('Write a note',`C.addNote('${d.id}')`,'primary')}
+          ${d.suspended?this.btn('Reinstate',`C.unsuspend('${d.id}')`):this.btn('Suspend',`C.suspendDriver('${d.id}')`,'danger')}
+          ${this.btn('Close',`C.sel=null;C.render()`)}
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;margin:16px 0;flex-wrap:wrap">
+        ${this.stat(d.rides?d.silence.toFixed(1)+'%':'—','Silence',d.silence>=95?'var(--mint)':'var(--warn)')}
+        ${this.stat(d.rides.toLocaleString(),'Rides','var(--ink-hi)')}
+        ${this.stat(d.rating.toFixed(2)+'★','Driving','var(--gold-hi)')}
+        ${this.stat(d.viol,'Violations',d.viol>4?'var(--alert)':'var(--muted)')}
+        ${this.stat('JD '+owed.toFixed(2),'We owe him','var(--ice)')}
+      </div>
+
+      ${onRide?`<div style="border:1px solid rgba(87,230,169,.35);background:rgba(87,230,169,.07);border-radius:12px;padding:13px;margin-bottom:14px">
+        <div class="mono" style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--mint)">On a ride now</div>
+        <div style="font-size:13px;margin-top:6px">${onRide.code} · ${onRide.from} → ${onRide.to} · ${onRide.eta} min left</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px">${this.talkLabel(onRide)}</div>
+      </div>`:''}
+
+      ${(trouble.length||badReviews.length||d.viol>4)?`
+      <div style="border:1px solid rgba(255,138,107,.32);background:rgba(255,138,107,.06);border-radius:12px;padding:13px;margin-bottom:14px">
+        <div class="mono" style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--alert)">Is he causing problems?</div>
+        <div style="font-size:12px;color:var(--ink);margin-top:7px;line-height:1.6">
+          ${d.viol>4?`<div>${d.viol} confirmed violations — that is the whole product failing.</div>`:''}
+          ${badReviews.length?`<div>${badReviews.length} rider${badReviews.length>1?'s':''} scored his silence 3 or below.</div>`:''}
+          ${trouble.length?`<div>${trouble.length} incident${trouble.length>1?'s':''} on his rides: ${trouble.map(t=>t.kind.replace(/_/g,' ')).join(', ')}.</div>`:''}
+          ${d.cancels>4?`<div>${d.cancels} cancellations after accepting.</div>`:''}
+        </div>
+      </div>`:`
+      <div style="border:1px solid rgba(87,230,169,.28);background:rgba(87,230,169,.05);border-radius:12px;padding:13px;margin-bottom:14px">
+        <div style="font-size:12px;color:var(--mint)">No problems on his record.</div>
+      </div>`}
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div>
+          <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">What riders said · ${reviews.length}</div>
+          ${reviewRows}
+        </div>
+        <div>
+          <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Your notes · ${notes.length}</div>
+          ${noteRows}
+        </div>
+      </div>`);
+  },
+
+  talkLabel(r){
+    return r.talk==='silent' ? `Silence held ${r.held} — nothing said`
+      : r.talk==='driver_spoke' ? 'THE CHAUFFEUR SPOKE — rider was asked to confirm'
+      : r.talk==='chat_allowed' ? 'Chat allowed on this ride — monitor off by the rider'
+      : r.talk==='rider_on_call' ? 'Rider is on a phone call — monitoring suspended'
+      : 'Ride has not started';
+  },
+
+  addNote(id){
+    const text=prompt('What do you want on his record?');
+    if(!text||!text.trim()) return;
+    (DB.driverNotes[id]=DB.driverNotes[id]||[]).unshift({by:DB.staff.name,at:Date.now(),text:text.trim()});
+    const d=DB.drivers.find(x=>x.id===id);
+    this.log('driver.note',`${d.code} — ${text.trim().slice(0,60)}`);
+    this.say('Note saved to his record','var(--mint)'); this.render();
+  },
+  editDriver(id){
+    const d=DB.drivers.find(x=>x.id===id);
+    const car=prompt('Car',d.car); if(car===null) return;
+    const plate=prompt('Plate',d.plate); if(plate===null) return;
+    const phone=prompt('Phone',d.phone); if(phone===null) return;
+    const was=`${d.car} ${d.plate} ${d.phone}`;
+    d.car=car.trim()||d.car; d.plate=plate.trim()||d.plate; d.phone=phone.trim()||d.phone;
+    this.log('driver.edit',`${d.code} ${was} → ${d.car} ${d.plate} ${d.phone}`);
+    this.say(`${d.name} updated`,'var(--mint)'); this.render();
+  },
+  suspendDriver(id){
+    const d=DB.drivers.find(x=>x.id===id);
+    const why=prompt(`Why is ${d.name} being suspended? He will be told.`);
+    if(!why||!why.trim()){ this.say('A suspension needs a reason','var(--alert)'); return; }
+    d.suspended=true; d.online=false;
+    (DB.driverNotes[id]=DB.driverNotes[id]||[]).unshift({by:DB.staff.name,at:Date.now(),text:'SUSPENDED — '+why.trim()});
+    this.log('driver.suspend',`${d.code} — ${why.trim()}`);
+    this.say(`${d.name} suspended — he cannot take rides`,'var(--alert)'); this.render();
+  },
+  unsuspend(id){
+    const d=DB.drivers.find(x=>x.id===id); d.suspended=false;
+    this.log('driver.reinstate',d.code);
+    this.say(`${d.name} can drive again`,'var(--mint)'); this.render();
+  },
+
+  viewLive(){
+    const o=DB.overview;
+    const openInc=DB.incidents.filter(i=>i.status!=='resolved');
+    const calls=DB.tickets.filter(t=>t.status!=='resolved'&&this.due(t.followUp)).length;
+    const sel=this.sel?DB.live.find(r=>r.code===this.sel):null;
+
+    const dots=DB.live.map(r=>`<div title="${r.code}" style="position:absolute;left:${r.x}%;top:${r.y}%;transform:translate(-50%,-50%)">
+      ${r.incident?`<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;border:1.5px solid var(--alert);animation:ring 2.2s ease-out infinite"></span>`:''}
+      <button onclick="C.openRide('${r.code}')" style="position:relative;width:13px;height:13px;border-radius:50%;
+        background:${r.incident?'var(--alert)':r.mode==='silent'?'var(--mint)':r.mode==='night_drive'?'var(--ice)':'var(--gold)'};
+        box-shadow:0 0 12px ${r.incident?'var(--alert)':'rgba(87,230,169,.7)'};border:2px solid rgba(0,0,0,.5)"></button>
+    </div>`).join('');
+
+    const rows=DB.live.map(r=>`<tr>
+      <td class="mono" style="color:var(--gold-hi)"><button onclick="C.openRide('${r.code}')" style="color:inherit;font-family:inherit">${r.code}</button></td>
+      <td>${r.from} <span style="color:var(--muted)">→</span> ${r.to}</td>
+      <td style="color:var(--muted)">${r.rider}</td>
+      <td>${r.driver}<div style="font-size:10px;color:var(--muted)">${r.car}</div></td>
+      <td>${this.pill(r.status.replace('_',' ').toUpperCase(), r.status==='in_progress'?'var(--mint)':r.status==='arrived'?'var(--ice)':'var(--gold)')}</td>
+      <td class="mono" style="color:var(--ice)">${r.eta} min</td>
+      <td class="mono">JD ${r.fare.toFixed(2)}</td>
+      <td>${r.incident?this.pill('INCIDENT','var(--alert)'):r.events>0?this.pill(r.events+' EVENT','var(--warn)'):this.pill('SILENT','var(--mint)')}</td>
+      <td class="mono" style="font-size:10.5px;color:${
+        r.talk==='driver_spoke'?'var(--alert)':r.talk==='silent'?'var(--mint)':'var(--ice)'}">${
+        r.talk==='silent'?r.held:r.talk==='driver_spoke'?'HE SPOKE':r.talk==='chat_allowed'?'CHAT ON':
+        r.talk==='rider_on_call'?'ON A CALL':'—'}</td>
+    </tr>`).join('');
+
+    const incFeed=openInc.slice(0,4).map(i=>`<div style="display:flex;gap:11px;align-items:flex-start;padding:11px 0;border-bottom:1px solid rgba(240,232,214,.06)">
+      <span style="width:7px;height:7px;flex:none;border-radius:50%;margin-top:5px;background:${i.severity==='critical'?'var(--alert)':i.severity==='high'?'var(--warn)':'var(--muted)'};${i.severity==='critical'?'animation:pulse 1.4s ease-in-out infinite':''}"></span>
+      <span style="flex:1;min-width:0">
+        <span style="display:block;font-size:12px;color:var(--ink)">${i.summary}</span>
+        <span class="mono" style="font-size:9.5px;color:var(--muted)">${i.code||'—'} · ${i.kind.replace('_',' ')} · ${this.ago(i.at)}</span>
+      </span>
+      ${i.status==='open'?this.btn('Ack',`C.ackIncident('${i.id}')`):this.pill('ACK','var(--ice)')}
+    </div>`).join('')||`<p style="color:var(--muted);font-size:12px;padding:14px 0">Nothing open. Quiet shift.</p>`;
+
+    const detail = sel?this.card(`
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+        <span class="mono" style="font-size:15px;color:var(--gold-hi)">${sel.code}</span>
+        ${this.pill(sel.status.replace('_',' ').toUpperCase(),'var(--mint)')}
+        ${sel.incident?this.pill('SOS OPEN','var(--alert)'):''}
+        <span style="flex:1"></span>
+        <button onclick="C.sel=null;C.render()" style="color:var(--muted);font-size:16px">✕</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">
+        <div><div style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Rider</div><div style="font-size:13px">${sel.rider}</div></div>
+        <div><div style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Chauffeur</div><div style="font-size:13px">${sel.driver}</div></div>
+        <div><div style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Vehicle</div><div style="font-size:13px">${sel.car}</div></div>
+        <div><div style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Fare</div><div class="mono" style="font-size:13px">JD ${sel.fare.toFixed(2)}</div></div>
+      </div>
+      <div class="mono" style="font-size:9.5px;letter-spacing:.1em;color:var(--muted);padding:10px 12px;border:1px solid var(--faint);border-radius:10px;margin-bottom:14px">
+        TELEMETRY — GPS ±3 M · PING ${sel.ping} MS · ETA ${sel.eta} MIN · SPEECH EVENTS ${sel.events} · UPLINK 0 B
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${this.btn('Call rider',`C.say('Calling ${sel.rider}…','var(--ice)')`)}
+        ${this.btn('Call chauffeur',`C.say('Calling ${sel.driver}…','var(--ice)')`)}
+        ${this.btn('Message both silently',`C.say('Silent message sent to both','var(--ice)')`)}
+        ${this.btn('Issue refund',`C.refund('${sel.code}')`)}
+        ${this.btn('Cancel ride',`C.guard('cancel_ride',()=>C.say('Ride ${sel.code} cancelled by ops','var(--alert)'))`,'danger')}
+      </div>`):'';
+
+    return `${this.h('Live operations','Every ride, every car, right now — West Amman.')}
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat(o.activeNow,'Active now','var(--mint)')}
+        ${this.stat(o.onlineDrivers,'Chauffeurs online','var(--ink-hi)',o.avgPickupEtaMin+' min avg pickup')}
+        ${this.stat(openInc.length,'Open incidents',openInc.length?'var(--alert)':'var(--mint)',
+           openInc.filter(i=>i.severity==='critical').length+' critical')}
+        ${this.stat(calls,'Calls to return',calls?'var(--warn)':'var(--mint)')}
+        ${this.stat('JD '+o.revenueToday.toFixed(0),'Revenue today','var(--gold-hi)',o.completedToday+' completed')}
+        ${this.stat(o.perfectlySilentPct+'%','Perfectly silent','var(--mint)')}
+      </div>
+      ${detail?`<div style="margin-bottom:14px">${detail}</div>`:''}
+      <div style="display:grid;grid-template-columns:1fr 340px;gap:14px;align-items:start">
+        <div>
+          ${this.card(`<div style="position:relative;height:250px;border-radius:12px;overflow:hidden;margin-bottom:14px;
+            background:linear-gradient(rgba(240,232,214,.05) 1px,transparent 1px) 0 0/44px 44px,
+              linear-gradient(90deg,rgba(240,232,214,.05) 1px,transparent 1px) 0 0/44px 44px,
+              radial-gradient(500px 300px at 40% 30%,rgba(124,192,255,.06),transparent),
+              radial-gradient(400px 280px at 75% 70%,rgba(228,192,120,.07),transparent),#0C0C11">
+            ${dots}
+            <span class="mono" style="position:absolute;left:14px;bottom:12px;font-size:9px;letter-spacing:.12em;color:var(--muted)">WEST AMMAN · LIVE FLEET · ${DB.live.length} ACTIVE</span>
+            <span class="mono" style="position:absolute;right:14px;top:12px;font-size:9px;letter-spacing:.12em;color:var(--mint)">● STREAMING</span>
+          </div>
+          <div style="overflow-x:auto"><table>
+            <tr><th>Ride</th><th>Route</th><th>Rider</th><th>Chauffeur</th><th>Status</th><th>ETA</th><th>Fare</th><th>Silence</th><th>Cabin</th></tr>
+            ${rows}
+          </table></div>`,'16px')}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px">
+          ${this.card(`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+            <span style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--alert);font-weight:600">Incident feed</span>
+            <span style="flex:1"></span>${this.btn('All',"C.go('incidents')")}
+          </div>${incFeed}`,'16px')}
+          ${this.card(`<div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--warn);font-weight:600;margin-bottom:10px">Surge — live</div>
+            ${DB.surge.enabled?DB.surge.cells.map(c=>`<div style="display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid rgba(240,232,214,.06)">
+              <span style="flex:1;font-size:12px">${c.cell}<span class="mono" style="display:block;font-size:9.5px;color:var(--muted)">${c.demand} requests · ${c.supply} cars</span></span>
+              ${this.pill(c.mult+'×','var(--warn)')}
+            </div>`).join(''):`<p style="color:var(--muted);font-size:12px">Surge disabled globally.</p>`}
+            <div style="margin-top:11px">${this.btn('Pricing controls',"C.go('pricing')")}</div>`,'16px')}
+        </div>
+      </div>`;
+  },
+
+  viewIncidents(){
+    const rows=DB.incidents.map(i=>`<tr>
+      <td>${this.pill(i.severity.toUpperCase(), i.severity==='critical'?'var(--alert)':i.severity==='high'?'var(--warn)':'var(--muted)')}</td>
+      <td class="mono" style="color:var(--gold-hi)">${i.code||'—'}</td>
+      <td style="text-transform:capitalize">${i.kind.replace('_',' ')}</td>
+      <td>${i.summary}</td>
+      <td class="mono" style="color:var(--muted);font-size:11px">${this.ago(i.at)}</td>
+      <td>${this.pill(i.status.toUpperCase(), i.status==='resolved'?'var(--mint)':i.status==='acknowledged'?'var(--ice)':'var(--alert)')}</td>
+      <td style="text-align:right;white-space:nowrap">
+        ${i.status==='open'?this.btn('Acknowledge',`C.ackIncident('${i.id}')`):''}
+        ${i.status!=='resolved'?this.btn('Resolve',`C.resolveIncident('${i.id}')`,'primary'):''}
+        ${i.code?this.btn('Open ride',`C.openRide('${i.code}')`):''}
+      </td></tr>`).join('');
+    return `${this.h('Incidents &amp; security','SOS, route deviations and silence disputes — criticals first.')}
+      ${this.card(`<div style="overflow-x:auto"><table>
+        <tr><th>Severity</th><th>Ride</th><th>Type</th><th>Summary</th><th>Raised</th><th>Status</th><th></th></tr>
+        ${rows}</table></div>`,'16px')}
+      <div style="margin-top:14px">${this.pastApplicantsBlock()}</div>`;
+  },
+
+  viewSupport(){
+    const open=DB.tickets.filter(t=>t.status!=='resolved')
+      .sort((a,b)=>(this.due(b.followUp)?1:0)-(this.due(a.followUp)?1:0));
+    const rows=open.map(t=>`<tr>
+      <td>${this.due(t.followUp)?this.pill('CALL BACK DUE','var(--alert)'):this.pill(t.channel.toUpperCase(),'var(--ice)')}</td>
+      <td>${t.user}</td>
+      <td class="mono" style="color:var(--gold-hi)">${t.code?`<button onclick="C.openRide('${t.code}')" style="color:inherit;font-family:inherit">${t.code}</button>`:'—'}</td>
+      <td>${t.subject}</td>
+      <td style="color:var(--muted)">${t.assigned||'unassigned'}</td>
+      <td style="text-align:right;white-space:nowrap">
+        ${this.btn('Take',`C.claimTicket('${t.id}')`)}
+        ${t.code?this.btn('Refund',`C.refund('${t.code}')`):''}
+        ${this.btn('Resolve',`C.resolveTicket('${t.id}')`,'primary')}
+      </td></tr>`).join('');
+    return `${this.h('Customer care','Call-backs first, then oldest open. Every ticket links to its ride.')}
+      <div style="display:flex;gap:12px;margin-bottom:14px">
+        ${this.stat(open.length,'Open tickets','var(--ink-hi)')}
+        ${this.stat(open.filter(t=>this.due(t.followUp)).length,'Call-backs due','var(--alert)')}
+        ${this.stat(DB.tickets.filter(t=>t.status==='resolved').length,'Resolved today','var(--mint)')}
+        ${this.stat('4.2 min','Avg first response','var(--ice)')}
+      </div>
+      ${this.card(`<div style="display:flex;gap:9px;margin-bottom:14px">
+          <input placeholder="Look up by ride code, phone or name…" style="flex:1">
+          ${this.btn('Search',"C.say('Ride NT-1186 found — opening','var(--ice)')",'primary')}
+        </div>
+        <div style="overflow-x:auto"><table>
+        <tr><th>Channel</th><th>Customer</th><th>Ride</th><th>Subject</th><th>Owner</th><th></th></tr>
+        ${rows}</table></div>`,'16px')}`;
+  },
+
+  viewDrivers(){
+    const sorted=[...DB.drivers].map(d=>({...d,
+      standing: Math.max(0,Math.min(100, d.silence*0.5 + (d.rating/5)*100*0.3 + Math.min(d.rides,100)*0.2 - d.viol*4 - d.cancels*2))
+    })).sort((a,b)=>this.driverSort==='top'?b.standing-a.standing:a.standing-b.standing);
+    const rows=sorted.map((d,i)=>`<tr>
+      <td class="mono" style="color:var(--muted)">${i+1}</td>
+      <td>${d.name}${d.suspended?' '+this.pill('SUSPENDED','var(--alert)'):''}
+        <div style="font-size:10px;color:var(--muted)">${d.car} · ${d.plate}</div></td>
+      <td class="mono" style="color:${d.silence>90?'var(--mint)':d.silence>80?'var(--warn)':'var(--alert)'}">${d.silence.toFixed(1)}%</td>
+      <td class="mono">${d.streak}</td>
+      <td class="mono">${d.rides.toLocaleString()}</td>
+      <td class="mono" style="color:var(--gold-hi)">${d.rating.toFixed(2)}★</td>
+      <td class="mono" style="color:${d.viol>4?'var(--alert)':'var(--muted)'}">${d.viol}</td>
+      <td class="mono" style="color:${d.cancels>4?'var(--alert)':'var(--muted)'}">${d.cancels}</td>
+      <td><div style="display:flex;align-items:center;gap:7px">
+        <div style="flex:1;height:5px;min-width:44px;border-radius:99px;background:var(--faint);overflow:hidden">
+          <div style="height:100%;width:${d.standing}%;background:${d.standing>75?'var(--mint)':d.standing>50?'var(--warn)':'var(--alert)'}"></div></div>
+        <span class="mono" style="font-size:10.5px">${d.standing.toFixed(0)}</span></div></td>
+      <td>${d.online?this.pill('ONLINE','var(--mint)'):this.pill('OFFLINE','var(--muted)')}</td>
+      <td style="text-align:right;white-space:nowrap">
+        ${this.btn(d.suspended?'Reinstate':'Suspend',`C.suspend('${d.id}')`,d.suspended?'primary':'danger')}
+      </td></tr>`).join('');
+    const tab=(v,l)=>`<button onclick="C.driverSort='${v}';C.render()" style="padding:7px 14px;border-radius:999px;font-size:11.5px;
+      border:1px solid ${this.driverSort===v?'var(--gold)':'var(--faint)'};
+      color:${this.driverSort===v?'var(--gold-hi)':'var(--muted)'};
+      background:${this.driverSort===v?'color-mix(in srgb,var(--gold) 9%,transparent)':'transparent'}">${l}</button>`;
+    return `${this.h('Chauffeurs','Ranked by standing: silence score, rating, volume — minus violations and cancellations.')}
+      <div style="display:flex;gap:8px;margin-bottom:14px">${tab('top','Top performers')}${tab('worst','Needs attention')}</div>
+      ${this.card(`<div style="overflow-x:auto"><table>
+        <tr><th>#</th><th>Chauffeur</th><th>Silence</th><th>Streak</th><th>Rides</th><th>Rating</th><th>Viol.</th><th>Cancels</th><th>Standing</th><th>State</th><th></th></tr>
+        ${rows}</table></div>`,'16px')}`;
+  },
+
+  pastApplicantsBlock(){
+    const tone={rejected:'var(--alert)',not_a_fit:'var(--warn)',withdrew:'var(--muted)'};
+    const label={rejected:'REJECTED',not_a_fit:'NOT A FIT',withdrew:'WITHDREW'};
+    const rows=DB.pastApplicants.map(a=>`<tr>
+      <td>${a.name}<div style="font-size:10px;color:var(--muted)">${a.car}</div></td>
+      <td class="mono" style="font-size:11px">${a.phone}<div style="font-size:10px;color:var(--muted)">${a.email}</div></td>
+      <td>${this.pill(label[a.outcome],tone[a.outcome])}
+        <div style="font-size:10px;color:var(--muted);margin-top:4px">${a.met?'we met him':'never met'}</div></td>
+      <td style="font-size:11.5px;color:var(--muted);max-width:260px">${a.reason}</td>
+      <td class="mono" style="font-size:11px;color:var(--muted)">${this.ago(a.at)}</td>
+      <td style="text-align:right;white-space:nowrap">
+        ${this.btn('Call',`C.sayCall('${a.id}')`)}
+        ${this.btn('Reconsider',`C.reconsider('${a.id}')`,'primary')}</td>
+    </tr>`).join('');
+    return this.card(`
+      <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:12px">
+        People we turned away · ${DB.pastApplicants.length}</div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Person</th><th>Contact</th><th>Outcome</th><th>Why</th><th>When</th><th></th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:13px;line-height:1.55">
+        Kept on purpose. A car that was too old last year is not too old forever, and a good
+        chauffeur who went to Careem can be asked again.
+      </div>`,'16px');
+  },
+
+  sayCall(id){
+    const a=DB.pastApplicants.find(x=>x.id===id);
+    this.say(`Calling ${a.name} — ${a.phone}`,'var(--gold-hi)');
+    this.log('applicant.call',a.name);
+  },
+
+  reconsider(id){
+    const i=DB.pastApplicants.findIndex(x=>x.id===id);
+    const a=DB.pastApplicants[i];
+    DB.applications.push({id:'a'+Date.now(),name:a.name,phone:a.phone,email:a.email,car:a.car,
+      plate:'—',services:'Silent',stage:'new',waitingDays:0,meeting:null,voice:false,
+      docs:{licence:'missing',registration:'missing',insurance:'missing',police:'missing'}});
+    DB.pastApplicants.splice(i,1);
+    this.log('application.reconsider',a.name);
+    this.say(`${a.name} is back in the review queue — his documents start again`,'var(--gold-hi)');
+    this.render();
+  },
+
+  viewFleet(){
+    const online=DB.drivers.filter(d=>d.online).length;
+    const susp=DB.drivers.filter(d=>d.suspended).length;
+    const cars={}; DB.drivers.forEach(d=>{cars[d.car]=(cars[d.car]||0)+1});
+    const carRows=Object.entries(cars).map(([car,n])=>`<tr><td>${car}</td><td class="mono">${n}</td>
+      <td><div style="height:5px;border-radius:99px;background:var(--faint);overflow:hidden;max-width:220px">
+        <div style="height:100%;width:${(n/DB.drivers.length)*100}%;background:var(--gold)"></div></div></td></tr>`).join('');
+    const questRows=DB.quests.map(q=>`<tr>
+      <td>${q.title}<div class="mono" style="font-size:10px;color:var(--muted)">${q.metric.replace('_',' ')} ≥ ${q.target}</div></td>
+      <td class="mono" style="color:var(--mint)">JD ${q.reward}</td>
+      <td class="mono">${q.taken}</td>
+      <td>${q.active?this.pill('ACTIVE','var(--mint)'):this.pill('PAUSED','var(--muted)')}</td>
+      <td style="text-align:right">${this.btn(q.active?'Pause':'Activate',`C.toggleQuest('${q.id}')`)}</td></tr>`).join('');
+    return `${this.h('Fleet &amp; supply','How many cars we have, who is working, and the incentives pulling them out.')}
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat(DB.drivers.length,'Total chauffeurs','var(--ink-hi)')}
+        ${this.stat(online,'Online now','var(--mint)')}
+        ${this.stat(DB.live.length,'On a ride','var(--ice)')}
+        ${this.stat(Math.max(0,online-DB.live.length),'Idle — available','var(--gold-hi)')}
+        ${this.stat(susp,'Suspended',susp?'var(--alert)':'var(--muted)')}
+        ${this.stat('2','Docs expiring','var(--warn)','within 30 days')}
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        ${this.card(`<div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:12px">Vehicles in service</div>
+          <table><tr><th>Model</th><th>Cars</th><th>Share</th></tr>${carRows}</table>`,'16px')}
+        ${this.card(`<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+            <span style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600">Driver quests</span>
+            <span style="flex:1"></span>${this.btn('New quest',"C.guard('edit_pricing',()=>C.say('Quest builder opened','var(--gold)'))",'primary')}
+          </div>
+          <table><tr><th>Quest</th><th>Reward</th><th>Taken</th><th>State</th><th></th></tr>${questRows}</table>`,'16px')}
+      </div>`;
+  },
+
+  viewPlaces(){
+    const max=Math.max(...DB.places.map(p=>p.pickups+p.dropoffs));
+    const rows=DB.places.map(p=>`<tr>
+      <td>${p.label}</td>
+      <td class="mono">${p.pickups}</td><td class="mono">${p.dropoffs}</td>
+      <td class="mono" style="color:var(--gold-hi)">JD ${p.revenue.toFixed(0)}</td>
+      <td><div style="height:6px;border-radius:99px;background:var(--faint);overflow:hidden;min-width:120px">
+        <div style="height:100%;width:${((p.pickups+p.dropoffs)/max)*100}%;background:linear-gradient(90deg,var(--gold),var(--gold-deep))"></div></div></td>
+    </tr>`).join('');
+    return `${this.h('Top places','Where West Amman actually moves — and what each spot is worth.')}
+      ${this.card(`<div style="overflow-x:auto"><table>
+        <tr><th>Location</th><th>Pickups</th><th>Drop-offs</th><th>Revenue</th><th>Traffic</th></tr>
+        ${rows}</table></div>`,'16px')}
+      <p style="color:var(--muted);font-size:11.5px;margin-top:12px">Marketing tip: the Boulevard and Rainbow Street carry the night economy — target campaigns there after 9 PM.</p>`;
+  },
+
+  viewPricing(){
+    const row=(tier,label)=>{ const p=DB.pricing[tier];
+      const f=(field,val,step)=>`<input value="${val.toFixed(3)}" step="${step}" type="number"
+        onchange="C.setPrice('${tier}','${field}',this.value)" style="width:88px" class="mono">`;
+      return `<tr><td style="font-weight:600">${label}</td>
+        <td>${f('base',p.base,'0.05')}</td><td>${f('perKm',p.perKm,'0.05')}</td>
+        <td>${f('perMin',p.perMin,'0.005')}</td><td>${f('minFare',p.minFare,'0.1')}</td>
+        <td>${f('music',p.music,'0.1')}</td><td>${f('wait',p.wait,'0.01')}</td>
+        <td class="mono" style="color:var(--gold-hi)">JD ${(p.base+p.perKm*7.2+p.perMin*18+p.music).toFixed(2)}</td></tr>`; };
+    const surgeRows=DB.surge.cells.map(c=>`<tr>
+      <td>${c.cell}</td><td class="mono">${c.demand}</td><td class="mono">${c.supply}</td>
+      <td>${this.pill(c.mult+'×','var(--warn)')}</td>
+      <td style="text-align:right;white-space:nowrap">
+        ${[1.0,1.2,1.5,1.8,2.0].map(m=>`<button onclick="C.pinSurge('${c.cell}',${m})" style="padding:5px 9px;border-radius:7px;font-size:10.5px;margin-left:4px;
+          border:1px solid ${c.mult===m?'var(--gold)':'var(--faint)'};color:${c.mult===m?'var(--gold-hi)':'var(--muted)'};font-family:var(--mono)">${m.toFixed(1)}×</button>`).join('')}
+      </td></tr>`).join('');
+    return `${this.h('Pricing &amp; surge','Change a number here and the next ride quotes it. Every edit is audited.')}
+      ${this.card(`<div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:12px">Silent ride — metered tiers (JD)</div>
+        <div style="overflow-x:auto"><table>
+        <tr><th>Tier</th><th>Base</th><th>Per km</th><th>Per min</th><th>Min fare</th><th>Music</th><th>Wait/min</th><th>Abdoun→Abdali</th></tr>
+        ${row('standard','Standard')}${row('premium','Premium')}${row('extra_premium','Extra Premium')}
+        </table></div>`,'16px')}
+      <div style="height:14px"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        ${this.card(`<div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:12px">Fixed prices</div>
+          <table>
+          <tr><th>Product</th><th>Price (JD)</th></tr>
+          <tr><td>Night drive · 30 min</td><td><input class="mono" type="number" value="${DB.fixed.night30}" onchange="C.setFixed('night30',this.value)" style="width:80px"></td></tr>
+          <tr><td>Night drive · 60 min</td><td><input class="mono" type="number" value="${DB.fixed.night60}" onchange="C.setFixed('night60',this.value)" style="width:80px"></td></tr>
+          <tr><td>Night drive · 120 min</td><td><input class="mono" type="number" value="${DB.fixed.night120}" onchange="C.setFixed('night120',this.value)" style="width:80px"></td></tr>
+          <tr><td>Chauffeur · 1 hour</td><td><input class="mono" type="number" value="${DB.fixed.chf1}" onchange="C.setFixed('chf1',this.value)" style="width:80px"></td></tr>
+          <tr><td>Chauffeur · 2 hours</td><td><input class="mono" type="number" value="${DB.fixed.chf2}" onchange="C.setFixed('chf2',this.value)" style="width:80px"></td></tr>
+          <tr><td>Chauffeur · half day</td><td><input class="mono" type="number" value="${DB.fixed.chfHalf}" onchange="C.setFixed('chfHalf',this.value)" style="width:80px"></td></tr>
+          </table>`,'16px')}
+        ${this.card(`<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+            <span style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600">Surge control</span>
+            <span style="flex:1"></span>
+            ${this.btn(DB.surge.enabled?'Disable globally':'Enable surge','C.toggleSurge()',DB.surge.enabled?'danger':'primary')}
+          </div>
+          <p style="font-size:11.5px;color:var(--muted);line-height:1.6;margin-bottom:12px">
+            Capped at <b class="mono" style="color:var(--gold-hi)">${DB.surge.max.toFixed(1)}×</b> — a luxury brand never triples a fare. Riders always see the multiplier before they book.</p>
+          <table><tr><th>Cell</th><th>Demand</th><th>Cars</th><th>Now</th><th style="text-align:right">Pin</th></tr>${surgeRows}</table>`,'16px')}
+      </div>`;
+  },
+
+  viewSignIn(){
+    const cards=DB.accounts.map(a=>`<button onclick="C.signIn('${a.id}')" style="display:flex;align-items:center;gap:14px;width:100%;text-align:left;
+      padding:15px 16px;border-radius:14px;margin-bottom:9px;transition:all .18s;
+      background:linear-gradient(180deg,var(--card-2),var(--card));
+      border:1px solid ${a.active?'var(--faint)':'rgba(255,138,107,.28)'};opacity:${a.active?1:.55}">
+      <span style="width:40px;height:40px;flex:none;border-radius:50%;border:1px solid var(--line);
+        display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:16px;color:var(--gold-hi)">${a.name[0]}</span>
+      <span style="flex:1;min-width:0">
+        <span style="display:block;font-size:13.5px;color:var(--ink)">${a.name}</span>
+        <span class="mono" style="font-size:9.5px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase">${a.role.replace('_',' ')} · ${WORKSPACE[a.role].tabs.length-1} workspaces</span>
+      </span>
+      ${a.active?(a.twoFA?this.pill('2FA','var(--mint)'):this.pill('NO 2FA','var(--warn)')):this.pill('DISABLED','var(--alert)')}
+    </button>`).join('');
+    return `<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:40px 20px">
+      <div style="width:100%;max-width:430px">
+        <div style="text-align:center;margin-bottom:26px">
+          <div style="font-family:var(--serif);font-size:38px;line-height:1;background:linear-gradient(118deg,#FFFFFF 16%,#F6DFA6 54%,#E4C078);-webkit-background-clip:text;background-clip:text;color:transparent">no<span style="color:var(--gold)">.</span>talk</div>
+          <div class="mono" style="font-size:9px;letter-spacing:.24em;color:var(--muted);margin-top:9px">CONTROL ROOM · STAFF ACCESS</div>
+        </div>
+        ${this.card(`
+          <div style="margin-bottom:14px">
+            <label style="display:block;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:7px">Work email</label>
+            <input placeholder="you@notalk.jo" style="width:100%">
+          </div>
+          <div style="margin-bottom:14px">
+            <label style="display:block;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:7px">Password</label>
+            <input type="password" placeholder="••••••••" style="width:100%">
+          </div>
+          ${this.btn('Sign in',"C.say('Pick an account below for this demo','var(--ice)')",'primary')}
+          <div style="display:flex;align-items:center;gap:10px;margin:18px 0 14px">
+            <span style="flex:1;height:1px;background:var(--faint)"></span>
+            <span class="mono" style="font-size:9px;letter-spacing:.16em;color:var(--muted)">OR CONTINUE AS</span>
+            <span style="flex:1;height:1px;background:var(--faint)"></span>
+          </div>
+          ${cards}
+          <p style="font-size:10.5px;color:var(--muted);text-align:center;line-height:1.6;margin-top:6px">
+            Each account opens only its own workspace. The manager sees them all.</p>
+        `,'20px')}
+      </div></div>`;
+  },
+
+  viewMyAccount(){
+    const a=this.session;
+    const perms=DB.roles[a.role].map(p=>this.pill(p.replace(/_/g,' ').toUpperCase(),'var(--ice)')).join(' ');
+    const spaces=WORKSPACE[a.role].tabs.filter(t=>t!=='me')
+      .map(t=>this.pill(t.toUpperCase(),'var(--gold)')).join(' ');
+    const sessions=a.sessions.length?a.sessions.map(sn=>`<tr>
+      <td>${sn.device}</td><td class="mono" style="color:var(--muted)">${sn.ip}</td>
+      <td class="mono" style="color:var(--muted);font-size:11px">${this.ago(sn.at)}</td></tr>`).join('')
+      : `<tr><td colspan="3" style="color:var(--muted)">No active sessions.</td></tr>`;
+    return `${this.h('My account','Your profile, your access, your activity.')}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start">
+        ${this.card(`
+          <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px">
+            <div style="width:52px;height:52px;flex:none;border-radius:50%;border:1px solid var(--line);
+              display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:21px;color:var(--gold-hi)">${a.name[0]}</div>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:16px;color:var(--ink-hi)">${a.name}</div>
+              <div class="mono" style="font-size:10px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;margin-top:3px">${a.role.replace('_',' ')}</div>
+            </div>
+            ${a.twoFA?this.pill('2FA ON','var(--mint)'):this.pill('2FA OFF','var(--warn)')}
+          </div>
+          <table>
+            <tr><th>Email</th><td class="mono" style="font-size:12px">${a.email}</td></tr>
+            <tr><th>Phone</th><td class="mono" style="font-size:12px">${a.phone}</td></tr>
+            <tr><th>Joined</th><td class="mono" style="font-size:12px">${a.joined}</td></tr>
+            <tr><th>Last active</th><td class="mono" style="font-size:12px">${this.ago(a.lastActive)}</td></tr>
+          </table>
+          <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+            ${this.btn('Change password',"C.say('Reset link sent to your email','var(--ice)')")}
+            ${a.twoFA?this.btn('Manage 2FA',"C.say('Two-factor is on — recovery codes emailed','var(--mint)')")
+                    :this.btn('Turn on 2FA',`C.force2FA('${a.id}')`,'primary')}
+          </div>`,'18px')}
+        <div style="display:flex;flex-direction:column;gap:14px">
+          ${this.card(`<div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:11px">Your workspaces</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">${spaces}</div>
+            <div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:11px">Permissions</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">${perms}</div>`,'18px')}
+          ${this.card(`<div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:11px">Your work</div>
+            <div style="display:flex;gap:10px">
+              ${this.stat(a.stats.ridesWatched.toLocaleString(),'Rides watched','var(--ink-hi)')}
+              ${this.stat(a.stats.ticketsClosed,'Tickets closed','var(--mint)')}
+              ${this.stat(a.stats.actions,'Console actions','var(--gold-hi)')}
+            </div>`,'18px')}
+        </div>
+      </div>
+      <div style="height:14px"></div>
+      ${this.card(`<div style="display:flex;align-items:center;gap:8px;margin-bottom:11px">
+          <span style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600">Signed-in devices</span>
+          <span style="flex:1"></span>${this.btn('Sign out everywhere',`C.revokeSessions('${a.id}')`,'danger')}
+        </div>
+        <table><tr><th>Device</th><th>IP</th><th>Last seen</th></tr>${sessions}</table>`,'18px')}`;
+  },
+
+  viewAccounts(){
+    const sel=this.accountSel?DB.accounts.find(a=>a.id===this.accountSel):null;
+    const rows=DB.accounts.map(a=>`<tr>
+      <td><button onclick="C.viewAccount('${a.id}')" style="display:flex;align-items:center;gap:10px;text-align:left">
+        <span style="width:30px;height:30px;flex:none;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:13px;color:var(--gold-hi)">${a.name[0]}</span>
+        <span><span style="display:block;font-size:12.5px;color:var(--ink)">${a.name}</span>
+        <span class="mono" style="font-size:10px;color:var(--muted)">${a.email}</span></span></button></td>
+      <td><select onchange="C.setRole('${a.id}',this.value)" ${this.can('manage_staff')?'':'disabled'}>
+        ${Object.keys(DB.roles).map(r=>`<option value="${r}" ${a.role===r?'selected':''}>${r.replace('_',' ')}</option>`).join('')}
+      </select></td>
+      <td class="mono" style="font-size:11px;color:var(--muted)">${WORKSPACE[a.role].tabs.length-1} spaces · ${DB.roles[a.role].length} perms</td>
+      <td>${a.twoFA?this.pill('2FA','var(--mint)'):this.pill('NO 2FA','var(--warn)')}</td>
+      <td class="mono" style="font-size:11px;color:var(--muted)">${this.ago(a.lastActive)}</td>
+      <td>${a.active?this.pill('ACTIVE','var(--mint)'):this.pill('DISABLED','var(--alert)')}</td>
+      <td style="text-align:right;white-space:nowrap">
+        ${this.btn('Open',`C.viewAccount('${a.id}')`)}
+        ${this.btn(a.active?'Disable':'Enable',`C.toggleAccount('${a.id}')`,a.active?'danger':'primary')}
+      </td></tr>`).join('');
+
+    const detail=sel?this.card(`
+      <div style="display:flex;align-items:center;gap:13px;margin-bottom:15px">
+        <div style="width:46px;height:46px;flex:none;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:19px;color:var(--gold-hi)">${sel.name[0]}</div>
+        <div style="flex:1"><div style="font-size:15px;color:var(--ink-hi)">${sel.name}</div>
+          <div class="mono" style="font-size:10px;color:var(--muted)">${sel.email} · ${sel.phone}</div></div>
+        ${sel.active?this.pill('ACTIVE','var(--mint)'):this.pill('DISABLED','var(--alert)')}
+        <button onclick="C.accountSel=null;C.render()" style="color:var(--muted);font-size:16px">✕</button>
+      </div>
+      <div style="display:flex;gap:10px;margin-bottom:14px">
+        ${this.stat(sel.stats.ridesWatched.toLocaleString(),'Rides watched','var(--ink-hi)')}
+        ${this.stat(sel.stats.ticketsClosed,'Tickets closed','var(--mint)')}
+        ${this.stat(sel.stats.actions,'Console actions','var(--gold-hi)')}
+        ${this.stat(sel.sessions.length,'Live sessions','var(--ice)')}
+      </div>
+      <div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:9px">Workspaces this role opens</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
+        ${WORKSPACE[sel.role].tabs.filter(t=>t!=='me').map(t=>this.pill(t.toUpperCase(),'var(--gold)')).join(' ')}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${this.btn('Revoke all sessions',`C.revokeSessions('${sel.id}')`)}
+        ${sel.twoFA?'':this.btn('Require 2FA',`C.force2FA('${sel.id}')`,'primary')}
+        ${this.btn('Send password reset',"C.say('Reset link sent','var(--ice)')")}
+        ${this.btn(sel.active?'Disable account':'Enable account',`C.toggleAccount('${sel.id}')`,sel.active?'danger':'primary')}
+      </div>`,'18px'):'';
+
+    return `${this.h('Accounts &amp; team','One account per person. The role decides which workspace opens — and nothing else is reachable.')}
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat(DB.accounts.filter(a=>a.active).length,'Active accounts','var(--mint)')}
+        ${this.stat(DB.accounts.filter(a=>!a.active).length,'Disabled','var(--muted)')}
+        ${this.stat(DB.accounts.filter(a=>!a.twoFA&&a.active).length,'Without 2FA','var(--warn)')}
+        ${this.stat(DB.accounts.reduce((n,a)=>n+a.sessions.length,0),'Live sessions','var(--ice)')}
+      </div>
+      ${detail?`<div style="margin-bottom:14px">${detail}</div>`:''}
+      ${this.card(`
+        <div class="mono" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:11px">Add someone to the team</div>
+        <div style="display:flex;align-items:center;gap:9px;margin-bottom:13px;flex-wrap:wrap">
+          <input id="inviteEmail" placeholder="new.teammate@notalk.jo" style="flex:1;min-width:220px">
+          <select id="inviteRole" onchange="C.presetPages(this.value)">${Object.keys(DB.roles).map(r=>`<option value="${r}">${r.replace('_',' ')}</option>`).join('')}</select>
+          ${this.btn('Invite to team','C.inviteAccount()','primary')}
+        </div>
+        <div style="border:1px solid var(--faint);border-radius:12px;padding:14px;margin-bottom:16px">
+          <div style="font-size:11.5px;color:var(--muted);margin-bottom:11px">
+            The role sets a sensible starting point. Tick exactly what this person opens —
+            anything unticked is not merely hidden, it is unreachable.
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">${this.pagePicker()}</div>
+        </div>
+        <div style="overflow-x:auto"><table>
+        <tr><th>Person</th><th>Role</th><th>Access</th><th>Security</th><th>Last active</th><th>State</th><th></th></tr>
+        ${rows}</table></div>`,'16px')}`;
+  },
+
+
+  // Which pages a new teammate may open. Defaults follow the role; every one
+  // is a real switch, and go() refuses anything not on the list.
+  invitePages:null,
+  PAGE_LABELS:{home:'Your chauffeurs',live:'Live ops',health:'App health',finance:'The books',
+    incidents:'Incidents',support:'Customer care',drivers:'Chauffeurs',fleet:'Fleet & supply',
+    places:'Top places',risk:'Risk & fraud',queues:'Airport queue',compliance:'Compliance',
+    analytics:'Analytics',pricing:'Pricing & surge',accounts:'Accounts & team',
+    business:'Business account',audit:'Audit log'},
+
+  pagesFor(role){ return WORKSPACE[role].tabs.filter(t=>t!=='me'); },
+
+  presetPages(role){ this.invitePages=[...this.pagesFor(role)]; this.render(); },
+
+  pagePicker(){
+    const roleSel=(typeof document!=='undefined'&&document.getElementById('inviteRole'))
+      ? document.getElementById('inviteRole').value : 'dispatcher';
+    const pages=this.invitePages||this.pagesFor(roleSel);
+    return Object.entries(this.PAGE_LABELS).map(([id,label])=>{
+      const on=pages.includes(id);
+      return `<button onclick="C.togglePage('${id}')" style="display:inline-flex;align-items:center;gap:7px;
+        padding:7px 12px;border-radius:999px;font-size:11.5px;
+        border:1px solid ${on?'var(--gold)':'var(--faint)'};
+        color:${on?'var(--gold-hi)':'var(--muted)'};
+        background:${on?'color-mix(in srgb,var(--gold) 10%,transparent)':'transparent'}">
+        <span style="width:6px;height:6px;border-radius:50%;background:${on?'var(--gold)':'var(--faint)'}"></span>${label}</button>`;
+    }).join('');
+  },
+
+  togglePage(id){
+    const roleSel=document.getElementById('inviteRole');
+    const base=this.invitePages||this.pagesFor(roleSel?roleSel.value:'dispatcher');
+    this.invitePages = base.includes(id) ? base.filter(x=>x!==id) : [...base,id];
+    this.render();
+  },
+
+  viewBusiness(){
+    const b=DB.business;
+    const keyRows=b.apiKeys.map(k=>`<tr>
+      <td>${k.label}</td>
+      <td class="mono" style="color:var(--muted);font-size:11px">${k.masked}</td>
+      <td>${k.status==='active'?this.pill('ACTIVE','var(--mint)'):k.status==='sandbox'?this.pill('SANDBOX','var(--warn)'):this.pill('MISSING','var(--alert)')}</td>
+      <td style="text-align:right">${this.btn(k.status==='missing'?'Add key':'Rotate',"C.guard('manage_staff',()=>C.say('Key vault opened','var(--ice)'))")}</td>
+    </tr>`).join('');
+    const field=(label,val,key)=>`<tr><th>${label}</th><td><input value="${val}" onchange="C.saveBusiness('${key}',this.value)" style="width:100%;max-width:340px"></td></tr>`;
+    return `${this.h('Business account','The company itself — licence, money rules, support line and keys.')}
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat(b.ltrc.status.toUpperCase(),'LTRC licence',b.ltrc.status==='active'?'var(--mint)':'var(--warn)',b.ltrc.number)}
+        ${this.stat(b.ltrc.fleetCap,'Fleet cap','var(--ink-hi)','permitted vehicles')}
+        ${this.stat((b.takeRate*100).toFixed(0)+'%','Platform take','var(--gold-hi)')}
+        ${this.stat('JD '+b.silenceBonus.toFixed(2),'Silence bonus','var(--mint)','per quiet ride')}
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start">
+        ${this.card(`<div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:12px">Company</div>
+          <table>
+            ${field('Legal name',b.legalName,'legalName')}
+            ${field('Trading as',b.tradeName,'tradeName')}
+            ${field('Tax ID',b.taxId,'taxId')}
+            ${field('CliQ alias',b.cliq,'cliq')}
+            <tr><th>Operating area</th><td style="font-size:12px">${b.region}</td></tr>
+            <tr><th>Stage</th><td class="mono" style="font-size:12px">${b.launched}</td></tr>
+          </table>`,'18px')}
+        <div style="display:flex;flex-direction:column;gap:14px">
+          ${this.card(`<div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:12px">Licence &amp; compliance</div>
+            <table>
+              <tr><th>LTRC number</th><td class="mono" style="font-size:12px">${b.ltrc.number}</td></tr>
+              <tr><th>Status</th><td>${b.ltrc.status==='active'?this.pill('ACTIVE','var(--mint)'):this.pill('PENDING APPROVAL','var(--warn)')}</td></tr>
+              <tr><th>Renews</th><td class="mono" style="font-size:12px">${b.ltrc.renews}</td></tr>
+              <tr><th>Data</th><td style="font-size:12px">PDPL — events only, stored in Jordan</td></tr>
+            </table>
+            <p style="font-size:10.5px;color:var(--warn);margin-top:11px;line-height:1.6">Licence pending — no public launch until LTRC approves. Beta rides only.</p>`,'18px')}
+          ${this.card(`<div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:12px">Support line</div>
+            <table>
+              <tr><th>Phone</th><td class="mono" style="font-size:12px">${b.support.phone}</td></tr>
+              <tr><th>Email</th><td class="mono" style="font-size:12px">${b.support.email}</td></tr>
+              <tr><th>Hours</th><td style="font-size:12px">${b.support.hours}</td></tr>
+            </table>`,'18px')}
+        </div>
+      </div>
+      <div style="height:14px"></div>
+      ${this.card(`<div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:12px">Integration keys</div>
+        <table><tr><th>Service</th><th>Key</th><th>Status</th><th></th></tr>${keyRows}</table>`,'18px')}`;
+  },
+
+  viewRisk(){
+    // Highest score first, and anything already blocking on top of that —
+    // he asked for the thing that needs solving now to be unmissable.
+    DB.risk.sort((a,b)=>
+      (a.status==='open'?0:1)-(b.status==='open'?0:1) ||
+      (b.score||0)-(a.score||0));
+    const open=DB.risk.filter(r=>r.status==='open');
+    const rows=DB.risk.map((r,i)=>`<tr>
+      <td>${this.pill(r.decision.toUpperCase(), r.decision==='block'?'var(--alert)':r.decision==='review'?'var(--warn)':'var(--mint)')}</td>
+      <td>${r.subject}</td>
+      <td><div style="display:flex;align-items:center;gap:8px">
+        <div style="flex:1;height:6px;min-width:60px;border-radius:99px;background:var(--faint);overflow:hidden">
+          <div style="height:100%;width:${r.score}%;background:${r.score>=70?'var(--alert)':r.score>=30?'var(--warn)':'var(--mint)'}"></div></div>
+        <span class="mono" style="font-size:11px">${r.score}</span></div></td>
+      <td style="font-size:11.5px;color:var(--muted);line-height:1.6">${r.flags.map(f=>`<div>· ${f}</div>`).join('')}</td>
+      <td class="mono" style="font-size:11px;color:var(--muted)">${this.ago(r.at)}</td>
+      <td>${r.status==='open'?this.pill('OPEN','var(--warn)'):this.pill(r.status.toUpperCase(),r.status==='confirmed'?'var(--alert)':'var(--mint)')}</td>
+      <td style="text-align:right;white-space:nowrap">
+        ${r.status==='open'?this.btn('Clear',`C.resolveRisk(${i},'cleared')`,'primary')+' '+this.btn('Confirm &amp; suspend',`C.resolveRisk(${i},'confirmed')`,'danger'):''}
+      </td></tr>`).join('');
+    return `${this.h('Risk &amp; fraud','Physics, patterns and velocity — every case waits for a human. Nothing is auto-banned.')}
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat(open.length,'Open cases',open.length?'var(--alert)':'var(--mint)')}
+        ${this.stat(DB.risk.filter(r=>r.decision==='block').length,'Recommend block','var(--alert)')}
+        ${this.stat(DB.risk.filter(r=>r.decision==='review').length,'Need review','var(--warn)')}
+        ${this.stat('2.4','JOD bonus at risk','var(--gold-hi)','farming detected')}
+      </div>
+      ${this.card(`<div style="overflow-x:auto"><table>
+        <tr><th>Verdict</th><th>Subject</th><th>Score</th><th>Signals</th><th>Raised</th><th>Status</th><th></th></tr>
+        ${rows}</table></div>`,'16px')}
+      <p style="font-size:11px;color:var(--muted);margin-top:12px;line-height:1.6">
+        A single GPS jump opens a <b style="color:var(--warn)">review</b>, never a ban — real GNSS drifts in Amman's valleys.
+        Two corroborating signals escalate to <b style="color:var(--alert)">block</b>.</p>`;
+  },
+
+  viewCompliance(){
+    const bad=DB.compliance.filter(d=>d.status==='expired'||d.status==='missing');
+    const rows=DB.compliance.map(d=>`<tr>
+      <td>${d.driver}</td>
+      <td style="text-transform:capitalize">${d.kind.replace('_',' ')}</td>
+      <td class="mono" style="font-size:11px;color:var(--muted)">${d.ref}</td>
+      <td class="mono" style="font-size:11.5px;color:${d.days==null?'var(--alert)':d.days<0?'var(--alert)':d.days<30?'var(--warn)':'var(--muted)'}">
+        ${d.days==null?'—':d.days<0?Math.abs(d.days)+' days ago':d.days+' days'}</td>
+      <td>${d.status==='valid'?this.pill('VALID','var(--mint)'):d.status==='expiring'?this.pill('EXPIRING','var(--warn)'):this.pill(d.status.toUpperCase(),'var(--alert)')}</td>
+      <td>${d.status==='expired'||d.status==='missing'?this.pill('CANNOT DRIVE','var(--alert)'):this.pill('CLEARED','var(--mint)')}</td>
+      <td style="text-align:right">${this.btn('Remind',`C.say('Reminder sent to ${d.driver}','var(--ice)')`)}</td>
+    </tr>`).join('');
+    return `${this.h('Compliance &amp; insurance','Expired paperwork takes a chauffeur off the road automatically. Every trip carries a cover record.')}
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat(bad.length,'Blocking issues',bad.length?'var(--alert)':'var(--mint)')}
+        ${this.stat(DB.compliance.filter(d=>d.status==='expiring').length,'Expiring in 30 days','var(--warn)')}
+        ${this.stat('100%','Trips insured','var(--mint)','cover stamped at ride start')}
+        ${this.stat('5 yrs','Vehicle age limit','var(--ink-hi)','LTRC 2025 rule')}
+      </div>
+      ${this.card(`<div style="overflow-x:auto"><table>
+        <tr><th>Chauffeur</th><th>Document</th><th>Reference</th><th>Expires</th><th>Status</th><th>Dispatch</th><th></th></tr>
+        ${rows}</table></div>`,'16px')}
+      <div style="height:14px"></div>
+      ${this.card(`<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+          <span style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600">LTRC report</span>
+          <span style="flex:1"></span>
+          ${this.btn('Export period CSV',"C.guard('export_data',()=>C.say('LTRC report generated — 1,074 rides, 34 vehicles','var(--mint)'))",'primary')}
+        </div>
+        <table>
+          <tr><th>Completed rides</th><td class="mono">1,074</td><th>Total distance</th><td class="mono">7,412 km</td></tr>
+          <tr><th>Gross revenue</th><td class="mono">JD 6,608</td><th>Platform commission</th><td class="mono">JD 1,652</td></tr>
+          <tr><th>Active vehicles</th><td class="mono">34</td><th>Incidents reported</th><td class="mono">3</td></tr>
+        </table>`,'16px')}`;
+  },
+
+  viewQueues(){
+    const q=DB.queue;
+    const rows=q.entries.map(e=>`<tr>
+      <td class="mono" style="color:var(--gold-hi)">#${e.pos}</td>
+      <td>${e.driver}</td>
+      <td class="mono">${e.waiting} min</td>
+      <td class="mono" style="color:var(--ice)">${Math.max(0,(e.pos-1)*4)} min</td>
+      <td style="text-align:right;white-space:nowrap">
+        ${e.pos===1?this.btn('Call next',"C.callNext()",'primary'):''}
+        ${this.btn('Send to back',`C.sendBack('${e.driver}')`)}
+      </td></tr>`).join('');
+    return `${this.h('Airport queue','QAIA runs first-in-first-out. Longest wait wins — distance is irrelevant inside the fence.')}
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat(q.entries.length,'In the rank','var(--ink-hi)')}
+        ${this.stat(q.entries[0]?q.entries[0].waiting+' min':'—','Longest wait','var(--warn)')}
+        ${this.stat(q.radiusM+' m','Geofence','var(--ice)','must be inside to join')}
+        ${this.stat('4 min','Avg service','var(--mint)')}
+      </div>
+      ${this.card(`<div style="display:flex;align-items:center;gap:9px;margin-bottom:13px">
+          <span style="font-size:13px;color:var(--ink)">${q.venue}</span>
+          <span style="flex:1"></span>
+          ${this.pill('FIFO ENFORCED','var(--mint)')}
+        </div>
+        <table><tr><th>Place</th><th>Chauffeur</th><th>Waiting</th><th>Est. call</th><th></th></tr>${rows}</table>`,'16px')}
+      <p style="font-size:11px;color:var(--muted);margin-top:12px;line-height:1.6">
+        Drifting outside the geofence loses the place. Declining a fare sends the chauffeur to the back. Sleeping phones are swept after 15 minutes.</p>`;
+  },
+
+  viewAnalytics(){
+    const a=DB.analytics;
+    const maxF=a.funnel[0][1];
+    const funnel=a.funnel.map(([stage,count,conv],i)=>{
+      const prev=i===0?count:a.funnel[i-1][1];
+      const lost=prev-count;
+      return `<div style="margin-bottom:11px">
+        <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:5px">
+          <span style="font-size:12.5px;color:var(--ink)">${stage}</span>
+          <span style="flex:1"></span>
+          <span class="mono" style="font-size:12px">${count.toLocaleString()}</span>
+          <span class="mono" style="font-size:10px;color:${conv<0.7&&i>0?'var(--alert)':'var(--muted)'}">${(conv*100).toFixed(0)}%</span>
+        </div>
+        <div style="height:8px;border-radius:99px;background:var(--faint);overflow:hidden">
+          <div style="height:100%;width:${(count/maxF)*100}%;background:linear-gradient(90deg,var(--gold),var(--gold-deep))"></div></div>
+        ${i>0&&lost>0?`<div style="font-size:10px;color:var(--muted);margin-top:4px">− ${lost.toLocaleString()} lost here</div>`:''}
+      </div>`;}).join('');
+    const cohorts=a.cohorts.map(([label,size,ret])=>`<tr>
+      <td>${label}</td><td class="mono">${size}</td>
+      ${ret.map(v=>`<td><span class="mono" style="font-size:11px;padding:3px 8px;border-radius:6px;
+        color:${v>0?'var(--ink)':'var(--muted)'};
+        background:${v>0?`color-mix(in srgb,var(--mint) ${Math.round(v*45)}%,transparent)`:'transparent'}">
+        ${v>0?(v*100).toFixed(0)+'%':'—'}</span></td>`).join('')}
+    </tr>`).join('');
+    const u=a.unit;
+    const maxD=Math.max(...a.daily.map(d=>d[1]));
+    const bars=a.daily.map(([day,rides,rev,silent])=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px">
+      <div style="width:100%;height:90px;display:flex;align-items:flex-end">
+        <div style="width:100%;height:${(rides/maxD)*100}%;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--gold),var(--gold-deep))" title="${rides} rides · JD ${rev}"></div></div>
+      <span class="mono" style="font-size:9.5px;color:var(--muted)">${day}</span>
+      <span class="mono" style="font-size:9px;color:var(--mint)">${silent}%</span>
+    </div>`).join('');
+    return `${this.h('Analytics','Where riders fall out, whether they come back, and what one ride actually earns.')}
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        ${this.stat('22.3%','Open → completed','var(--ink-hi)','1,074 of 4,820')}
+        ${this.stat('52%','Week-1 return','var(--mint)','first cohort')}
+        ${this.stat('JD '+u.margin.toFixed(2),'Margin per ride',u.margin>0?'var(--mint)':'var(--alert)',(u.marginPct*100).toFixed(1)+'% of fare')}
+        ${this.stat('JD 6,608','Revenue · 7 days','var(--gold-hi)')}
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start">
+        ${this.card(`<div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:14px">Conversion funnel</div>
+          ${funnel}
+          <p style="font-size:11px;color:var(--warn);margin-top:6px;line-height:1.6">Biggest leak: 1,910 people open the app and never see a price. Fix the home screen first.</p>`,'18px')}
+        <div style="display:flex;flex-direction:column;gap:14px">
+          ${this.card(`<div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:12px">Unit economics · one Premium ride</div>
+            <table>
+              <tr><th>Gross fare</th><td class="mono">JD ${u.grossFare.toFixed(3)}</td></tr>
+              <tr><th>Chauffeur payout</th><td class="mono" style="color:var(--muted)">− ${u.driverPayout.toFixed(3)}</td></tr>
+              <tr><th>Platform revenue</th><td class="mono" style="color:var(--gold-hi)">${u.platformRevenue.toFixed(3)}</td></tr>
+              <tr><th>Silence bonus</th><td class="mono" style="color:var(--muted)">− ${u.silenceBonus.toFixed(3)}</td></tr>
+              <tr><th>Payment fee</th><td class="mono" style="color:var(--muted)">− ${u.paymentFee.toFixed(3)}</td></tr>
+              <tr><th>Variable cost</th><td class="mono" style="color:var(--muted)">− ${u.variableCost.toFixed(3)}</td></tr>
+              <tr><th style="color:var(--ink)">Contribution</th><td class="mono" style="color:${u.margin>0?'var(--mint)':'var(--alert)'};font-size:14px">JD ${u.margin.toFixed(3)}</td></tr>
+            </table>
+            <p style="font-size:10.5px;color:var(--muted);margin-top:10px;line-height:1.6">The silence bonus is the largest single cost after the chauffeur — it is the price of the promise.</p>`,'18px')}
+          ${this.card(`<div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:12px">Rides &amp; silence · last 7 days</div>
+            <div style="display:flex;gap:8px;align-items:flex-end">${bars}</div>`,'18px')}
+        </div>
+      </div>
+      <div style="height:14px"></div>
+      ${this.card(`<div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:12px">Cohort retention</div>
+        <table><tr><th>Cohort</th><th>Riders</th><th>Week 0</th><th>Week 1</th><th>Week 2</th><th>Week 3</th></tr>${cohorts}</table>
+        <p style="font-size:11px;color:var(--muted);margin-top:11px">Week-1 retention above 50% is the signal that this is a habit, not a novelty.</p>`,'16px')}`;
+  },
+
+  viewAudit(){
+    const rows=DB.audit.map(a=>`<tr>
+      <td class="mono" style="color:var(--muted);font-size:11px">${this.ago(a.at)}</td>
+      <td>${a.who}</td>
+      <td class="mono" style="color:var(--gold-hi)">${a.action}</td>
+      <td>${a.target}</td>
+      <td style="color:var(--muted)">${a.detail}</td></tr>`).join('');
+    return `${this.h('Audit log','Every change made in this console — who, what, when.')}
+      ${this.card(`<table><tr><th>When</th><th>Staff</th><th>Action</th><th>Target</th><th>Detail</th></tr>${rows}</table>`,'16px')}`;
+  },
+
+  render(){
+    // No session → the console shows nothing but the door.
+    if(!this.session){
+      document.getElementById('app').innerHTML = this.viewSignIn() + (this.toast?`<div style="position:fixed;bottom:26px;left:50%;transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:11px;padding:13px 20px;border-radius:13px;background:color-mix(in srgb,var(--card-2) 95%,#000);border:1px solid var(--line);box-shadow:0 18px 44px rgba(0,0,0,.55)"><span style="width:8px;height:8px;border-radius:50%;background:${this.toast.color};box-shadow:0 0 10px ${this.toast.color}"></span><span style="font-size:12.5px">${this.toast.msg}</span></div>`:'');
+      return;
+    }
+    const ALL=[['home','⌂','Your chauffeurs'],['live','◎','Live ops'],['health','⚕','App health'],['finance','⛁','The books'],['accounting','∑','Accounting'],['incidents','⚠','Incidents'],['support','✆','Customer care'],
+      ['drivers','★','Chauffeurs'],['fleet','⛃','Fleet & supply'],['places','⌖','Top places'],
+      ['risk','⛨','Risk & fraud'],['queues','⇥','Airport queue'],['compliance','▦','Compliance'],
+      ['analytics','◔','Analytics'],
+      ['pricing','⌁','Pricing & surge'],['accounts','⚿','Accounts & team'],['business','▤','Business account'],
+      ['audit','☰','Audit log'],['me','◉','My account']];
+    const nav=ALL.filter(([id])=>this.allowed(id));
+    const openInc=DB.incidents.filter(i=>i.status!=='resolved').length;
+    const calls=DB.tickets.filter(t=>t.status!=='resolved'&&this.due(t.followUp)).length;
+    const openRisk=DB.risk.filter(r=>r.status==='open').length;
+    const badge=t=> t==='risk'&&openRisk ? `<span class="mono" style="margin-left:auto;font-size:9px;color:var(--alert);border:1px solid rgba(255,138,107,.4);border-radius:999px;padding:2px 7px">${openRisk}</span>`
+      : t==='incidents'&&openInc ? `<span class="mono" style="margin-left:auto;font-size:9px;color:var(--alert);border:1px solid rgba(255,138,107,.4);border-radius:999px;padding:2px 7px">${openInc}</span>`
+      : t==='support'&&calls ? `<span class="mono" style="margin-left:auto;font-size:9px;color:var(--warn);border:1px solid rgba(245,196,81,.4);border-radius:999px;padding:2px 7px">${calls}</span>` : '';
+    const items=nav.map(([id,ic,label])=>`<button onclick="C.go('${id}')" style="display:flex;align-items:center;gap:11px;width:100%;text-align:left;
+      padding:10px 13px;border-radius:10px;font-size:13px;transition:all .18s;
+      border:1px solid ${this.tab===id?'var(--line)':'transparent'};
+      color:${this.tab===id?'var(--gold-hi)':'var(--muted)'};
+      background:${this.tab===id?'linear-gradient(180deg,color-mix(in srgb,var(--gold) 9%,transparent),transparent)':'transparent'}">
+      <span style="width:16px;text-align:center;color:${this.tab===id?'var(--gold)':'var(--muted)'}">${ic}</span>${label}${badge(id)}</button>`).join('');
+
+    const toast=this.toast?`<div style="position:fixed;bottom:26px;left:50%;transform:translateX(-50%);z-index:90;
+      display:flex;align-items:center;gap:11px;padding:13px 20px;border-radius:13px;
+      background:color-mix(in srgb,var(--card-2) 95%,#000);border:1px solid var(--line);
+      box-shadow:0 18px 44px rgba(0,0,0,.55)">
+      <span style="width:8px;height:8px;border-radius:50%;background:${this.toast.color};box-shadow:0 0 10px ${this.toast.color}"></span>
+      <span style="font-size:12.5px">${this.toast.msg}</span></div>`:'';
+
+    document.getElementById('app').innerHTML=`
+      <div style="display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh">
+        <nav style="border-right:1px solid var(--faint);padding:26px 16px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh">
+          <div style="padding:0 6px 18px">
+            <div style="font-family:var(--serif);font-size:23px;line-height:1;background:linear-gradient(118deg,#FFFFFF 16%,#F6DFA6 54%,#E4C078);-webkit-background-clip:text;background-clip:text;color:transparent">no<span style="color:var(--gold)">.</span>talk</div>
+            <div class="mono" style="font-size:8.5px;letter-spacing:.2em;color:var(--muted);margin-top:7px">CONTROL ROOM</div>
+          </div>
+          ${items}
+          <div style="flex:1"></div>
+          <div style="border-top:1px solid var(--faint);padding-top:14px;margin-top:10px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <div style="width:32px;height:32px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:var(--serif);color:var(--gold-hi);font-size:14px">${DB.staff.name[0]}</div>
+              <div style="min-width:0;flex:1"><div style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${DB.staff.name}</div>
+                <div class="mono" style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em">${DB.staff.role.replace('_',' ')}</div></div>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:11px">
+              <button onclick="C.go('me')" style="flex:1;padding:7px;border-radius:8px;border:1px solid var(--faint);color:var(--muted);font-size:11px">My account</button>
+              <button onclick="C.signOut()" style="flex:1;padding:7px;border-radius:8px;border:1px solid rgba(255,138,107,.4);color:var(--alert);font-size:11px">Sign out</button>
+            </div>
+          </div>
+        </nav>
+        <main style="padding:28px 30px 60px;min-width:0">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:22px">
+            <span class="mono" style="font-size:9px;letter-spacing:.16em;color:var(--mint);display:inline-flex;align-items:center;gap:7px">
+              <span style="width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 8px var(--mint);animation:pulse 1.8s ease-in-out infinite"></span>LIVE</span>
+            <span class="mono" style="font-size:9px;letter-spacing:.14em;color:var(--muted)">WEST AMMAN · ${new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</span>
+            <span style="flex:1"></span>
+            ${this.btn('Export CSV',"C.guard('export_data',()=>C.say('Export queued — emailed when ready','var(--ice)'))")}
+          </div>
+          ${this.view()}
+        </main>
+      </div>${toast}`;
+  },
+};
+C.render();
+</script>

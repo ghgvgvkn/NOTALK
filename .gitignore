@@ -1,0 +1,33 @@
+# dependencies — 375 MB, restored with `pnpm install`
+node_modules/
+.pnpm-store/
+
+# Expo / native build output
+.expo/
+.expo-shared/
+dist/
+web-build/
+ios/
+android/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# secrets — never commit these
+.env
+.env.*
+!.env.example
+google-services.json
+GoogleService-Info.plist
+
+# editor / OS
+.DS_Store
+*.log
+.vscode/
+.idea/
+
+# scratch
+/tmp/
+*.tmp

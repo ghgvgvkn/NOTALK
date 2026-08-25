@@ -1,0 +1,11 @@
+{
+  "name": "@notalk/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "no.talk backend engine — voice-detector pipeline, ride/wallet API layer, mock backend (runs today), Supabase adapter (wire later).",
+  "scripts": {
+    "test": "node --test test/",
+    "sim": "node src/sim/simulate.ts"
+  }
+}

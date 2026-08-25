@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "no.talk",
+    "slug": "notalk",
+    "scheme": "notalk",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#0B0B0F",
+    "splash": {
+      "backgroundColor": "#0B0B0F",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "jo.notalk.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "no.talk uses your location to find your pickup point and show your chauffeur on the way.",
+        "NSMicrophoneUsageDescription": "no.talk analyses cabin sound on this device to keep your ride silent. Audio is never recorded, never uploaded.",
+        "UIBackgroundModes": [
+          "audio",
+          "location"
+        ]
+      }
+    },
+    "android": {
+      "package": "jo.notalk.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0B0F"
+      },
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "RECORD_AUDIO",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_MICROPHONE",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "plugins": [
+      "expo-location",
+      "expo-asset"
+    ],
+    "extra": {
+      "supabaseUrl": "",
+      "supabaseAnonKey": "",
+      "googleMapsKey": ""
+    }
+  }
+}

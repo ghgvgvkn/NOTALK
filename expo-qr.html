@@ -1,0 +1,60 @@
+<title>no.talk — scan to open</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=Jost:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+ *{box-sizing:border-box;margin:0;padding:0}
+ body{min-height:100vh;background:radial-gradient(1100px 700px at 76% -8%,rgba(228,192,120,.10),transparent 60%),linear-gradient(160deg,#0B0B0F,#131019);
+  color:#F5F1E8;font-family:'Jost',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;
+  display:flex;align-items:center;justify-content:center;padding:48px 24px}
+ .wrap{max-width:920px;display:grid;grid-template-columns:auto 1fr;gap:48px;align-items:center}
+ @media(max-width:840px){.wrap{grid-template-columns:1fr;gap:32px}}
+ .qr{background:#fff;padding:20px;border-radius:24px;line-height:0;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+ .qr svg{width:340px;height:340px;display:block}
+ h1{font-family:'Bodoni Moda',Georgia,serif;font-size:34px;line-height:38px;font-weight:500;margin-bottom:8px}
+ .sub{font-size:13px;line-height:18px;color:#A79E8C;margin-bottom:24px}
+ .url{font-family:'JetBrains Mono',monospace;font-size:13px;color:#E4C078;background:rgba(228,192,120,.10);
+  border:1px solid rgba(228,192,120,.32);border-radius:12px;padding:12px 16px;display:inline-block;margin-bottom:24px}
+ ol{list-style:none;counter-reset:s;display:grid;gap:12px}
+ li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:22px}
+ li::before{content:counter(s);flex:none;width:24px;height:24px;border-radius:12px;background:rgba(228,192,120,.12);
+  color:#E4C078;font-family:'JetBrains Mono',monospace;font-size:11px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+ .map{margin-top:24px;padding:16px;border:1px solid rgba(243,238,227,.08);border-radius:14px;
+  font-size:12px;line-height:20px;color:#A79E8C}
+ .map b{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:1.2px;
+  text-transform:uppercase;color:#E4C078;margin-right:8px}
+ .note{margin-top:20px;padding-top:20px;border-top:1px solid rgba(243,238,227,.06);font-size:11px;line-height:16px;color:#6F6959}
+ b{color:#F5F1E8;font-weight:500}
+ .badges{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+ .badge{display:inline-flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;font-size:9px;
+  letter-spacing:1.2px;text-transform:uppercase;border-radius:999px;padding:5px 12px}
+ .ok{color:#4FD1A0;border:1px solid rgba(79,209,160,.4)}
+ .gold{color:#E4C078;border:1px solid rgba(228,192,120,.4)}
+ .dot{width:7px;height:7px;border-radius:4px;background:#4FD1A0}
+</style>
+<div class="wrap">
+ <div class="qr"><svg xmlns="http://www.w3.org/2000/svg" width="420" height="420" viewBox="0 0 27 27" shape-rendering="crispEdges"><path fill="#FFFFFF" d="M0 0h27v27H0z"/><path stroke="#0B0B0F" d="M1 1.5h7M9 1.5h1M11 1.5h3M16 1.5h2M19 1.5h7M1 2.5h1M7 2.5h1M12 2.5h5M19 2.5h1M25 2.5h1M1 3.5h1M3 3.5h3M7 3.5h1M10 3.5h1M12 3.5h1M14 3.5h1M16 3.5h2M19 3.5h1M21 3.5h3M25 3.5h1M1 4.5h1M3 4.5h3M7 4.5h1M9 4.5h2M12 4.5h1M17 4.5h1M19 4.5h1M21 4.5h3M25 4.5h1M1 5.5h1M3 5.5h3M7 5.5h1M9 5.5h4M14 5.5h4M19 5.5h1M21 5.5h3M25 5.5h1M1 6.5h1M7 6.5h1M9 6.5h1M11 6.5h2M14 6.5h2M17 6.5h1M19 6.5h1M25 6.5h1M1 7.5h7M9 7.5h1M11 7.5h1M13 7.5h1M15 7.5h1M17 7.5h1M19 7.5h7M9 8.5h3M13 8.5h1M16 8.5h2M1 9.5h1M5 9.5h1M7 9.5h5M15 9.5h8M25 9.5h1M1 10.5h1M3 10.5h1M11 10.5h5M18 10.5h1M20 10.5h1M24 10.5h1M1 11.5h1M3 11.5h8M16 11.5h1M18 11.5h1M20 11.5h4M1 12.5h1M4 12.5h3M9 12.5h1M13 12.5h1M17 12.5h1M20 12.5h5M1 13.5h1M4 13.5h2M7 13.5h2M10 13.5h1M12 13.5h6M21 13.5h1M23 13.5h1M1 14.5h6M8 14.5h1M14 14.5h1M16 14.5h1M18 14.5h2M21 14.5h1M24 14.5h1M3 15.5h2M6 15.5h2M9 15.5h1M16 15.5h3M21 15.5h3M3 16.5h4M11 16.5h1M13 16.5h1M16 16.5h2M20 16.5h1M22 16.5h1M1 17.5h8M12 17.5h1M14 17.5h2M17 17.5h9M9 18.5h2M13 18.5h1M15 18.5h1M17 18.5h1M21 18.5h3M1 19.5h7M9 19.5h9M19 19.5h1M21 19.5h1M1 20.5h1M7 20.5h1M10 20.5h1M12 20.5h1M14 20.5h1M16 20.5h2M21 20.5h1M25 20.5h1M1 21.5h1M3 21.5h3M7 21.5h1M9 21.5h1M13 21.5h2M17 21.5h5M23 21.5h1M25 21.5h1M1 22.5h1M3 22.5h3M7 22.5h1M11 22.5h1M14 22.5h2M17 22.5h6M25 22.5h1M1 23.5h1M3 23.5h3M7 23.5h1M10 23.5h1M17 23.5h3M24 23.5h1M1 24.5h1M7 24.5h1M10 24.5h1M13 24.5h1M15 24.5h3M19 24.5h1M21 24.5h1M24 24.5h1M1 25.5h7M9 25.5h4M14 25.5h4M20 25.5h6"/></svg>
+</div>
+ <div>
+  <div class="badges">
+   <span class="badge ok"><span class="dot"></span>Metro running</span>
+   <span class="badge gold">SDK 54 · 18 screens</span>
+   <span class="badge ok">Every screen verified on device</span>
+  </div>
+  <h1>Scan to open no.talk</h1>
+  <p class="sub">All 18 screens rebuilt on the new design system — rider and chauffeur. Runs on demo data.</p>
+  <div class="url">exp://192.168.100.180:8081</div>
+  <ol>
+   <li>In <b>Expo Go</b>, close the failed project first (swipe it away).</li>
+   <li>Phone on the <b>same Wi-Fi</b> as this Mac.</li>
+   <li><b>iPhone:</b> Camera app → point at the code.<br><b>Android:</b> Expo Go → <b>Scan QR code</b>.</li>
+  </ol>
+  <div class="map">
+   <b>Rider</b> Sign in · Home · Booking · Prices · Matching · The ride · Receipt · Night drive · Your car · History · Wallet · Help · Settings<br>
+   <b>Chauffeur</b> Apply + voice print · Approval meeting · Requests · On the ride · Earnings
+  </div>
+  <p class="note">Bottom tabs: <b>Home · Ride · History · Wallet · Settings</b>. The chauffeur side is under
+  Settings → <b>Become a chauffeur</b>, or <b>Chauffeur sign-in</b> on the first screen.<br>
+  If a screen looks stale, shake the phone → <b>Reload</b>.</p>
+ </div>
+</div>

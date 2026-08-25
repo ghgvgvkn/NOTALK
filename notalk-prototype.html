@@ -1,0 +1,696 @@
+<title>no.talk — prototype (precision redesign)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600&family=Jost:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Amiri:wght@400;700&family=Noto+Kufi+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --serif:"Bodoni Moda","Amiri",Didot,Georgia,serif;
+    --sans:"Jost","Noto Kufi Arabic","Avenir Next",Helvetica,Arial,sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  }
+  html,body{min-height:100vh;background:#08080B}
+  body{font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  button{font-family:inherit;color:inherit;background:none;border:none;cursor:pointer}
+  input{font-family:inherit;color:inherit;outline:none}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:6px}
+  [data-scroll]{scrollbar-width:none}
+  [data-scroll]::-webkit-scrollbar{display:none}
+  @keyframes screenIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @keyframes waveBar{0%,100%{transform:scaleY(.28);opacity:.5}50%{transform:scaleY(1);opacity:1}}
+  @keyframes breatheBar{0%,100%{transform:scaleY(.4);opacity:.55}50%{transform:scaleY(.62);opacity:.85}}
+  @keyframes radar{0%{transform:scale(.6);opacity:.85}100%{transform:scale(4.4);opacity:0}}
+  @keyframes reveal{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @keyframes breathe{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.06);opacity:1}}
+  @keyframes orbRing{0%{transform:scale(.5);opacity:.7}100%{transform:scale(1.9);opacity:0}}
+  @keyframes toastIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  @keyframes glowPulse{0%,100%{opacity:.5}50%{opacity:1}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+  @media (max-width:980px){.nt-rail,.nt-controls{display:none!important}}
+</style>
+<div id="app"></div>
+<script>
+const A = {
+  state: {
+    screen:'r1', theme:'night', heroDir:'a', authTab:'in', intent:'r2',
+    lang:'en',
+    sheetPeek:true,
+    sel:{who:'Me',tier:'prm',pl:'Midnight in Amman',pl2:'Slow Nights',dur:'60',chf:'2',vibe:'City lights loop',day:'7',time:'12:30',when:'Now',hf:'All'},
+    enroll:{status:'idle',sec:0},
+    tog:{chat:true,silent:true,meeting:true},
+    open:{do:false,do8:true,do9:false},
+    inputs:{do:'The Boulevard, Abdali',do8:'Open — wander freely, end where you started',do9:''},
+    docs:{'Licence':true,'Registration':true,'Insurance':false,'Police clearance':false},
+    svc:{'Silent rides':true,'Night drives':false,'Your-car chauffeur':false},
+    cancel:null, pay:'apple', promoApplied:false, tip:null, toast:null, toastColor:'#E4C078'
+  },
+  _prev:{}, _t:null,
+  OPEN:{
+    do:{open:'Open ride — metered as you go', base:'The Boulevard, Abdali'},
+    do8:{open:'Open — wander freely, end where you started', base:'End somewhere? Type it'},
+    do9:{open:'Open — errands around town, by the hour', base:'A destination — or keep it open'}
+  },
+  PAL:{
+    night:{
+      // Warm obsidian ground · champagne GOLD primary (restored, per founder).
+      // One luminous accent (Von Restorff); everything else quiet slate.
+      'bg':'#0B0B0F','bg-2':'#08080B','card':'#17171E','card-2':'#20202A',
+      'ink':'#F3EEE3','ink-hi':'#FFFFFF','muted':'#9C9484',
+      'faint':'rgba(240,232,214,.13)','line':'rgba(230,196,132,.30)',
+      'gold':'#E4C078','gold-hi':'#F6DFA6','gold-deep':'#C69A46','mint':'#57E6A9','ice':'#7CC0FF','alert':'#FF8A6B','spotify':'#1DB954',
+      'btn-grad':'linear-gradient(135deg,#FBEBBE 0%,#F0D48F 26%,#E4C078 56%,#C69A46 100%)',
+      'gold-glow':'rgba(228,192,120,.30)',
+      'word-grad':'linear-gradient(118deg,#FFFFFF 16%,#F6DFA6 54%,#E4C078)',
+      'app-bg':'radial-gradient(1100px 700px at 76% -8%,rgba(228,192,120,.12),transparent 60%),radial-gradient(900px 620px at -6% 108%,rgba(124,192,255,.05),transparent 60%),linear-gradient(160deg,#0B0B0F 0%,#131019 100%)',
+      'device':'#050505','device-edge':'rgba(230,196,132,.28)'
+    },
+    morning:{
+      // Warm ivory ground · gold deepened for AA contrast on light
+      'bg':'#FBF7EF','bg-2':'#F1E9D9','card':'#FFFFFF','card-2':'#FFFFFF',
+      'ink':'#2A2314','ink-hi':'#1A140A','muted':'#6C6350',
+      'faint':'rgba(40,32,14,.16)','line':'rgba(150,110,40,.42)',
+      'gold':'#9A741F','gold-hi':'#7E5D12','gold-deep':'#6E5010','mint':'#0E9E63','ice':'#1E71C4','alert':'#D2492F','spotify':'#0FA855',
+      'btn-grad':'linear-gradient(135deg,#F3DE9F,#E0BE6C 40%,#C69A46 76%,#9A741F 100%)',
+      'gold-glow':'rgba(154,116,31,.24)',
+      'word-grad':'linear-gradient(118deg,#2A2314 14%,#8A6714 58%,#9A741F)',
+      'app-bg':'radial-gradient(1100px 700px at 76% -8%,rgba(210,170,88,.20),transparent 60%),radial-gradient(900px 620px at -6% 108%,rgba(30,113,196,.05),transparent 60%),linear-gradient(160deg,#FBF7EF,#EFE6D4)',
+      'device':'#E7DDC7','device-edge':'rgba(150,110,40,.4)'
+    }
+  },
+  themeVars(){ const p=this.PAL[this.state.theme]||this.PAL.night; return Object.entries(p).map(([k,v])=>`--${k}:${v}`).join(';'); },
+
+  // ── actions ──
+  go(id){ this.state.screen=id; if(id==='r3') this.state.sheetPeek=true; this.render(); const h=document.querySelector('[data-scroll]'); if(h) h.scrollTop=0; },
+  act(id,msg,color){ this.showToast(msg,color); this.go(id); },
+  showToast(msg,color){ clearTimeout(this._t); this.state.toast=msg; this.state.toastColor=color||'var(--mint)'; this.render(); this._t=setTimeout(()=>{this.state.toast=null;this.render();},2400); },
+  t(msg,color){ this.showToast(msg,color); },
+  setTheme(){ this.state.theme=this.state.theme==='night'?'morning':'night'; this.render(); },
+  setLang(){ this.state.lang=this.state.lang==='en'?'ar':'en'; this.render(); },
+  setAuth(v){ this.state.authTab=v; this.render(); },
+  setIntent(v){ this.state.intent=v; this.render(); },
+  setHero(d){ this.state.heroDir=d; this.render(); },
+  pick(g,v){ this.state.sel[g]=v; this.render(); },
+  toggleSw(n){ this.state.tog[n]=!this.state.tog[n]; this.render(); },
+  toggleDoc(n){ this.state.docs[n]=!this.state.docs[n]; this.render(); },
+  toggleSvc(n){ this.state.svc[n]=!this.state.svc[n]; this.render(); },
+  setInput(id,val){ this.state.inputs[id]=val; },
+  pickCancel(r){ this.state.cancel=r; this.render(); },
+  toggleSheet(){ this.state.sheetPeek=!this.state.sheetPeek; this.render(); },
+  setPay(m){ this.state.pay=m; this.render(); },
+  applyPromo(){ this.state.promoApplied=true; this.showToast('QUIET10 applied — 10% off','var(--mint)'); },
+  startEnroll(){
+    if(this.state.enroll.status==='rec') return;
+    this.state.enroll={status:'rec',sec:0}; this.render();
+    clearInterval(this._enr);
+    this._enr=setInterval(()=>{
+      this.state.enroll.sec+=2;
+      if(this.state.enroll.sec>=20){
+        clearInterval(this._enr);
+        this.state.enroll={status:'done',sec:20};
+        this.showToast('Voice print enrolled — verified at every ride start','var(--mint)');
+      }
+      this.render();
+    },350);
+  },
+  setTip(v){ this.state.tip=v; this.showToast(!v||v==='No tip'?'No tip added':'Tip added — thank you','var(--gold)'); },
+  savePlace(id,val){ this.state.inputs[id]=val; this.render(); },
+  sendSilent(label){ this.showToast(label+' · sent to your driver','var(--ice)'); },
+  sendNote(label){ this.showToast('Note delivered — "'+label+'"','var(--gold)'); },
+  toggleOpen(id){ const on=!this.state.open[id]; const o=this.OPEN[id]; if(on){ this._prev[id]=this.state.inputs[id]; this.state.inputs[id]=o.open; } else { this.state.inputs[id]=this._prev[id]!=null?this._prev[id]:o.base; } this.state.open[id]=on; this.render(); },
+
+  // ── style helpers (verbatim from design) ──
+  chip(on,opt){ opt=opt||{}; const c=opt.color||'var(--ice)'; const pad=opt.pad||'9px 14px';
+    return `padding:${pad};border-radius:999px;font-size:11.5px;letter-spacing:.02em;cursor:pointer;font-family:var(--sans);transition:all .18s;white-space:nowrap;border:1px ${opt.dashed?'dashed':'solid'} ${on?c:'var(--faint)'};color:${on?c:'var(--muted)'};background:${on?'color-mix(in srgb,'+c+' 10%,transparent)':'transparent'}`; },
+  sw(on){ return { track:`margin-left:auto;width:44px;height:25px;flex:none;border-radius:999px;position:relative;cursor:pointer;transition:all .2s;border:1px solid ${on?'color-mix(in srgb,var(--mint) 55%,transparent)':'var(--line)'};background:${on?'color-mix(in srgb,var(--mint) 22%,transparent)':'var(--card-2)'}`,
+    knob:`position:absolute;top:2.5px;left:${on?'21px':'3px'};width:17px;height:17px;border-radius:50%;transition:all .2s;background:${on?'var(--mint)':'var(--muted)'}` }; },
+  railItem(cur){ return `display:flex;align-items:baseline;gap:11px;text-align:left;width:100%;padding:6px 11px;border-radius:8px;font-size:12.5px;letter-spacing:.01em;transition:all .18s;cursor:pointer;border:1px solid ${cur?'var(--line)':'transparent'};color:${cur?'var(--gold-hi)':'var(--muted)'};background:${cur?'linear-gradient(180deg,color-mix(in srgb,var(--gold) 8%,transparent),transparent)':'transparent'}`; },
+  tab(on){ return `display:flex;flex-direction:column;align-items:center;gap:5px;min-width:52px;font-size:8.5px;letter-spacing:.13em;text-transform:uppercase;transition:color .2s;cursor:pointer;color:${on?'var(--gold-hi)':'var(--muted)'}`; },
+  seg(on){ return `flex:1;padding:10px;border-radius:9px;font-size:12.5px;letter-spacing:.06em;font-weight:600;text-transform:uppercase;cursor:pointer;transition:all .2s;color:${on?'var(--gold-hi)':'var(--muted)'};background:${on?'color-mix(in srgb,var(--gold) 14%,transparent)':'transparent'}`; },
+  intentBtn(on){ return `flex:1;padding:13px 8px;border-radius:12px;font-size:12.5px;font-weight:600;letter-spacing:.03em;cursor:pointer;transition:all .2s;border:1px solid ${on?'var(--gold)':'var(--faint)'};color:${on?'var(--gold-hi)':'var(--muted)'};background:${on?'color-mix(in srgb,var(--gold) 8%,transparent)':'transparent'}`; },
+  heroBtn(on){ return `display:flex;align-items:baseline;gap:8px;width:100%;padding:9px 11px;border-radius:10px;font-size:11px;text-align:left;cursor:pointer;transition:all .18s;border:1px solid ${on?'var(--gold)':'var(--faint)'};color:${on?'var(--gold-hi)':'var(--muted)'};background:${on?'color-mix(in srgb,var(--gold) 8%,transparent)':'transparent'}`; },
+  tierCard(on){ return `display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;border-radius:14px;margin-bottom:10px;cursor:pointer;transition:all .2s;border:1px solid ${on?'var(--gold)':'var(--faint)'};background:${on?'linear-gradient(180deg,color-mix(in srgb,var(--gold) 10%,transparent),transparent)':'var(--card)'}`; },
+  durCard(on){ return `flex:1;text-align:center;padding:15px 8px;border-radius:14px;cursor:pointer;transition:all .2s;border:1px solid ${on?'var(--gold)':'var(--faint)'};background:${on?'linear-gradient(180deg,color-mix(in srgb,var(--gold) 10%,transparent),transparent)':'var(--card)'}`; },
+  calDayCard(on){ return `flex:1;padding:11px 4px;border-radius:12px;text-align:center;cursor:pointer;transition:all .2s;border:1px solid ${on?'var(--gold)':'var(--faint)'};background:${on?'color-mix(in srgb,var(--gold) 8%,transparent)':'transparent'}`; },
+  calTimeCard(on){ return `flex:1;padding:11px 4px;border-radius:999px;text-align:center;font-family:var(--mono);font-size:12px;cursor:pointer;transition:all .2s;border:1px solid ${on?'var(--gold)':'var(--faint)'};color:${on?'var(--gold-hi)':'var(--muted)'};background:${on?'color-mix(in srgb,var(--gold) 8%,transparent)':'transparent'}`; },
+  openChip(on){ return `padding:8px 13px;border-radius:999px;font-size:10.5px;letter-spacing:.03em;cursor:pointer;transition:all .2s;color:var(--ice);border:1px ${on?'solid':'dashed'} color-mix(in srgb,var(--ice) ${on?'55':'40'}%,transparent);background:${on?'color-mix(in srgb,var(--ice) 10%,transparent)':'transparent'}`; },
+  heroSeg(on){ return `flex:1;padding:8px 6px;border-radius:8px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;cursor:pointer;transition:all .2s;color:${on?'var(--gold-hi)':'var(--muted)'};background:${on?'color-mix(in srgb,var(--gold) 14%,transparent)':'transparent'}`; },
+  payOpt(on){ return `flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:12px;cursor:pointer;transition:all .18s;font-size:11px;border:1px solid ${on?'var(--gold)':'var(--faint)'};color:${on?'var(--gold-hi)':'var(--muted)'};background:${on?'color-mix(in srgb,var(--gold) 8%,transparent)':'var(--card)'}`; },
+  tipCard(on){ return `flex:1;padding:12px 4px;border-radius:12px;text-align:center;font-family:var(--mono);font-size:13px;cursor:pointer;transition:all .18s;border:1px solid ${on?'var(--gold)':'var(--faint)'};color:${on?'var(--gold-hi)':'var(--muted)'};background:${on?'color-mix(in srgb,var(--gold) 8%,transparent)':'var(--card)'}`; },
+
+  // ── the 18 screens ──
+  screen(){
+    const S=this.state, sc=S.screen, sel=(g,v)=>S.sel[g]===v;
+    const X=(en,ar)=>S.lang==='ar'?ar:en;   // MSA Arabic — formal, never colloquial
+    const btn='display:flex;align-items:center;justify-content:center;width:100%;padding:16px 20px;border-radius:14px;background:var(--btn-grad);color:#241806;font-weight:600;font-size:14.5px;letter-spacing:.03em;box-shadow:0 10px 30px var(--gold-glow),inset 0 1px 0 rgba(255,255,255,.6)';
+    const lbl='display:block;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:7px';
+    const inp='width:100%;background:var(--card);border:1px solid var(--faint);border-radius:12px;padding:13px 16px;font-size:14px;color:var(--ink)';
+    const kick='font-size:10px;letter-spacing:.26em;text-transform:uppercase;color:var(--gold);font-weight:600;margin-bottom:10px';
+    const h2='font-family:var(--serif);font-weight:500;font-size:28px;line-height:1.14;color:var(--ink-hi);margin-bottom:8px';
+    const secTall='min-height:844px;padding:64px 24px 40px;display:flex;flex-direction:column;animation:screenIn .4s ease';
+    const back=(to,t)=>`<button onclick="A.go('${to}')" style="align-self:flex-start;color:var(--muted);font-size:12px;letter-spacing:.06em;margin-bottom:14px">${t}</button>`;
+
+    if(sc==='r1'){
+      const seg=`display:flex;gap:4px;padding:4px;border-radius:12px;margin-bottom:20px;background:var(--card);border:1px solid var(--faint)`;
+      return `<section style="min-height:844px;padding:64px 26px 40px;display:flex;flex-direction:column;animation:screenIn .4s ease">
+        <div style="text-align:center;margin:24px 0 26px">
+          <div style="font-family:var(--serif);font-size:48px;line-height:1;background:var(--word-grad);-webkit-background-clip:text;background-clip:text;color:transparent">no<span style="color:var(--gold)">.</span>talk</div>
+          <div style="width:42px;height:1px;background:var(--gold);opacity:.55;margin:16px auto"></div>
+          <div style="color:var(--muted);font-size:12.5px;letter-spacing:.05em">${X('Silence, guaranteed. Your cabin is a quiet zone.','هدوءٌ مضمون. مقصورتك منطقة هدوء.')}</div>
+        </div>
+        <div style="${seg}">
+          <button onclick="A.setAuth('in')" style="${this.seg(S.authTab==='in')}">${X('Sign in','تسجيل الدخول')}</button>
+          <button onclick="A.setAuth('up')" style="${this.seg(S.authTab==='up')}">${X('Sign up','إنشاء حساب')}</button>
+        </div>
+        ${S.authTab==='in'?`<div style="display:flex;flex-direction:column;flex:1">
+          <div style="margin-bottom:13px"><label style="${lbl}">Email or phone</label><input type="text" placeholder="you@example.com · +962 7X" style="${inp}"></div>
+          <div style="margin-bottom:13px"><label style="${lbl}">Password</label><input type="password" placeholder="••••••••" style="${inp}"></div>
+          <button onclick="A.go('r2')" style="${btn};margin:4px 0 12px">${X('Sign in','تسجيل الدخول')}</button>
+          <button onclick="A.go('d3')" style="display:flex;align-items:center;justify-content:center;width:100%;padding:15px 20px;border-radius:14px;border:1px solid var(--line);color:var(--ink);font-weight:500;font-size:14px;letter-spacing:.03em">${X('Chauffeur sign-in','دخول السائقين')}</button>
+          <div style="flex:1;min-height:16px"></div>
+          <p style="font-size:11px;color:var(--muted);text-align:center;line-height:1.7">${X('Your code arrives on <b style="color:var(--ink)">WhatsApp</b> — instant, no SMS delays.<br>A verified number is required before your first ride.','يصلك الرمز عبر <b style="color:var(--ink)">واتساب</b> — فوري، دون تأخير الرسائل النصية.<br>رقم هاتف موثّق شرطٌ قبل رحلتك الأولى.')}</p>
+        </div>`:`<div style="display:flex;flex-direction:column;flex:1">
+          <div style="margin-bottom:12px"><label style="${lbl}">Full name</label><input placeholder="Your name" style="${inp}"></div>
+          <div style="margin-bottom:12px"><label style="${lbl}">Email</label><input type="email" placeholder="you@example.com" style="${inp}"></div>
+          <div style="margin-bottom:14px"><label style="${lbl}">${X('Phone · your code arrives on WhatsApp','الهاتف · يصلك الرمز عبر واتساب')}</label><input type="tel" placeholder="+962 7X XXX XXXX" style="${inp}"></div>
+          <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">${X("I'm joining to",'أنضمّ من أجل')}</div>
+          <div style="display:flex;gap:8px;margin-bottom:16px">
+            <button onclick="A.setIntent('r2')" style="${this.intentBtn(S.intent==='r2')}">${X('Ride — quietly','أركب بهدوء')}</button>
+            <button onclick="A.setIntent('d1')" style="${this.intentBtn(S.intent==='d1')}">${X('Join as a chauffeur','أنضمّ سائقاً')}</button>
+          </div>
+          <button onclick="A.go('${S.intent==='d1'?'d1':'r2'}')" style="${btn};margin:2px 0 12px">${S.intent==='d1'?X('Continue to the chauffeur application','متابعة طلب السائق'):X('Create my account','إنشاء حسابي')}</button>
+          <div style="flex:1;min-height:12px"></div>
+          <p style="font-size:11px;color:var(--muted);text-align:center;line-height:1.7">${X('On-device acoustic analysis keeps every cabin a quiet zone — never recorded, never uploaded.','تحليل صوتي على جهازك يُبقي المقصورة منطقة هدوء — لا تسجيل ولا رفع للبيانات.')}</p>
+        </div>`}
+      </section>`;
+    }
+
+    if(sc==='r2'){
+      const modeCard='display:flex;align-items:center;gap:17px;text-align:left;width:100%;padding:22px 20px;border-radius:20px;margin-bottom:13px;background:linear-gradient(180deg,var(--card-2),var(--card));border:1px solid var(--faint);box-shadow:0 8px 26px color-mix(in srgb,var(--gold) 7%,transparent)';
+      const iconWrap='width:56px;height:56px;flex:none;border-radius:16px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);background:radial-gradient(circle at 40% 30%,color-mix(in srgb,var(--gold) 12%,transparent),transparent)';
+      const carI='<svg width="38" height="24" viewBox="0 0 40 24" fill="none" stroke="var(--gold)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16.5 L4 11 C4.5 9.6 5.8 8.7 7.3 8.7 L12.5 5 C13.5 4.3 14.7 4 15.9 4 L24 4 C26 4 27.9 5 29.1 6.6 L32 10.5 L35.5 11.2 C37 11.5 38 12.8 38 14.3 L38 16.5"/><path d="M2 16.5 H38"/><circle cx="10" cy="17" r="3"/><circle cx="30" cy="17" r="3"/><path d="M7.3 8.7 H30 M13 5 V8.7 M22 4.2 V8.7"/></svg>';
+      const moonI='<svg width="36" height="28" viewBox="0 0 40 30" fill="none" stroke="var(--gold)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3 A5.5 5.5 0 1 0 14 14 A4.2 4.2 0 0 1 14 3Z" fill="color-mix(in srgb,var(--gold) 16%,transparent)"/><path d="M24 4.2 l.45 1.25 1.25.45-1.25.45-.45 1.25-.45-1.25-1.25-.45 1.25-.45z" fill="var(--gold)" stroke="none"/><path d="M5 25 L6.5 20.5 C6.9 19.3 8 18.5 9.3 18.5 L13 15.6 C13.9 15 14.9 14.7 15.9 14.7 L22 14.7 C23.7 14.7 25.2 15.5 26.1 16.9 L28.3 20.2 L31 20.7 C32.4 21 33.5 22.2 33.5 23.6 L33.5 25"/><path d="M5 25 H33.5"/><circle cx="11" cy="25.3" r="2.3"/><circle cx="26" cy="25.3" r="2.3"/></svg>';
+      const keyI='<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.6" r="2.3"/><path d="M7.6 11.2 A4.7 4.7 0 0 1 16.4 11.2"/><circle cx="12" cy="17" r="5"/><circle cx="12" cy="17" r="1"/><path d="M12 12v4 M7.7 19.2l3.4-1.6 M16.3 19.2l-3.4-1.6"/></svg>';
+      const mode=(to,ic,tag,title,sub)=>`<button onclick="A.go('${to}')" style="${modeCard}"><span style="${iconWrap}">${ic}</span><span style="flex:1"><span style="display:block;font-family:var(--mono);font-size:9px;letter-spacing:.2em;color:var(--gold);margin-bottom:4px">${tag}</span><span style="display:block;font-size:18px;font-weight:600;letter-spacing:.01em;margin-bottom:4px;color:var(--ink-hi)">${title}</span><span style="font-size:12.5px;color:var(--muted);line-height:1.45">${sub}</span></span><span style="color:var(--gold);font-size:20px">→</span></button>`;
+      const wchip='font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;color:var(--ice);border:1px solid color-mix(in srgb,var(--ice) 28%,transparent);border-radius:999px;padding:4px 9px;white-space:nowrap';
+      // HOME v2 — psychology-first launcher: ONE luminous action (Fitts + Von
+      // Restorff), smart-default Silent Ride (choice architecture), recognition
+      // over recall (recent places), Hick-compressed modes, one context chunk.
+      const modeMini=(to,ic,label,active)=>`<button onclick="A.go('${to}')" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;padding:13px 6px;border-radius:14px;border:1px solid ${active?'color-mix(in srgb,var(--gold) 45%,transparent)':'var(--faint)'};background:${active?'color-mix(in srgb,var(--gold) 7%,transparent)':'var(--card)'};transition:all .2s"><span style="height:26px;display:flex;align-items:center">${ic}</span><span style="font-size:10.5px;font-weight:600;letter-spacing:.04em;color:${active?'var(--gold-hi)':'var(--muted)'}">${label}</span></button>`;
+      const recent=['⌂ Home — Khalda','University','The Boulevard'].map(p=>`<button onclick="A.go('r3')" style="padding:9px 13px;border-radius:999px;border:1px solid var(--faint);color:var(--muted);font-size:11.5px;white-space:nowrap">${p}</button>`).join('');
+      return `<section style="min-height:844px;padding:64px 24px 92px;display:flex;flex-direction:column;animation:screenIn .4s ease">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
+          <span style="${kick};margin-bottom:0">${X('Good evening, Ahmed','مساء الخير، أحمد')}</span>
+          <span style="flex:1"></span>
+          <span style="font-family:var(--mono);font-size:8.5px;letter-spacing:.14em;color:var(--muted);border:1px solid var(--faint);border-radius:999px;padding:4px 9px">WEST AMMAN · BETA</span>
+        </div>
+        <h2 style="font-family:var(--serif);font-weight:500;font-size:30px;line-height:1.14;color:var(--ink-hi);margin-bottom:14px;text-wrap:balance">${X('The city is loud enough.','المدينة صاخبة بما يكفي.')}</h2>
+        <button onclick="A.go('r3')" style="display:flex;align-items:center;gap:13px;width:100%;text-align:left;padding:17px 16px;border-radius:18px;margin-bottom:10px;background:linear-gradient(180deg,var(--card-2),var(--card));border:1.5px solid color-mix(in srgb,var(--gold) 55%,transparent);box-shadow:0 12px 34px var(--gold-glow)">
+          <span style="width:40px;height:40px;flex:none;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--btn-grad);color:#241806;font-size:17px;font-weight:700">→</span>
+          <span style="flex:1;min-width:0"><span style="display:block;font-size:16.5px;font-weight:600;color:var(--ink-hi);margin-bottom:3px">${X('Where to, quietly?','إلى أين، بهدوء؟')}</span><span style="font-family:var(--mono);font-size:9px;letter-spacing:.12em;color:var(--muted)">${X('SILENT RIDE · QUIET ZONE GUARANTEED','رحلة صامتة · منطقة هدوء مضمونة')}</span></span>
+        </button>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:18px">${recent}</div>
+        <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">${X('Or another way to move','أو طريقة أخرى للتنقل')}</div>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          ${modeMini('r3',carI,X('Silent','صامتة'),true)}
+          ${modeMini('r8',moonI,X('Night drive','جولة ليل'),false)}
+          ${modeMini('r9',keyI,X('Chauffeur','سائق لك'),false)}
+        </div>
+        <p style="font-size:10px;color:var(--muted);margin-bottom:16px;letter-spacing:.02em">${X('Silent is the default — the way it should be.','الصامتة هي الأصل — كما ينبغي.')}</p>
+        <div style="border-radius:16px;border:1px solid var(--faint);background:linear-gradient(180deg,var(--card-2),var(--card));padding:13px 15px;margin-bottom:10px">
+          <div style="display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ink)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ice)" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M14.5 3.5 A7.5 7.5 0 1 0 20.5 12.5 A6 6 0 0 1 14.5 3.5Z" fill="color-mix(in srgb,var(--ice) 14%,transparent)"/></svg>
+            <span style="flex:1"><b style="font-family:var(--mono)">21°</b> ${X('warm — a T-shirt is enough, nothing heavy','دافئ — قميص خفيف يكفي، لا شيء ثقيل')}</span>
+            <span style="${wchip};display:inline-flex;align-items:center;gap:4px"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--ice)" stroke-width="1.8" aria-hidden="true"><path d="M12 3 L7 4.5 4 8 5 21 H19 L20 8 17 4.5 12 3Z M12 3 V21"/></svg>16° ${X('LATER','لاحقاً')}</span>
+          </div>
+          <div style="height:1px;background:var(--faint);margin:11px 0"></div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ink)">
+            <span style="width:8px;height:8px;flex:none;border-radius:50%;background:var(--mint);box-shadow:0 0 8px var(--mint);animation:glowPulse 1.8s ease-in-out infinite;margin:0 5px"></span>
+            <span style="flex:1">${X('34 chauffeurs nearby','٣٤ سائقاً بالقرب منك')}</span>
+            <span style="font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--ice)">${X('PICKUP ≈ 3 MIN','الوصول ≈ ٣ د')}</span>
+          </div>
+        </div>
+        <button onclick="A.go('h1')" style="display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:12px 15px;border-radius:14px;border:1px solid color-mix(in srgb,var(--mint) 24%,transparent);background:color-mix(in srgb,var(--mint) 5%,transparent)">
+          <span style="font-family:var(--mono);font-size:19px;color:var(--mint)">9</span>
+          <span style="flex:1;font-size:11.5px;color:var(--muted);line-height:1.45">${X('perfectly silent rides this month — see your quiet ledger','رحلات صامتة تماماً هذا الشهر — اطّلع على سجلّك الهادئ')}</span>
+          <span style="color:var(--muted)">›</span>
+        </button>
+      </section>`;
+    }
+
+    if(sc==='r3'){
+      const pinS='position:absolute;font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:var(--ink);background:color-mix(in srgb,var(--bg) 82%,transparent);border:1px solid var(--line);padding:4px 8px;border-radius:6px';
+      const saved=['Home — Khalda','University','The Boulevard','Dead Sea','QAIA Airport'].map(p=>`<button onclick="A.savePlace('do','${p}')" style="display:flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;border:1px solid var(--faint);color:var(--muted);font-size:11.5px;cursor:pointer"><span style="color:var(--gold)">☆</span>${p}</button>`).join('');
+      const who=['Me','Mom','Sara','+ Someone new'].map(l=>`<button onclick="A.pick('who','${l}')" style="${this.chip(sel('who',l),{color:'var(--ice)',dashed:l.charAt(0)==='+'})}">${l}</button>`).join('');
+      return `<section style="position:relative;height:844px;animation:screenIn .4s ease">
+        <div role="img" aria-label="Full-screen map of Amman with route from Abdoun to Abdali" style="position:absolute;inset:0;background:linear-gradient(color-mix(in srgb,var(--ink) 4%,transparent) 1px,transparent 1px) 0 0/48px 48px,linear-gradient(90deg,color-mix(in srgb,var(--ink) 4%,transparent) 1px,transparent 1px) 0 0/48px 48px,radial-gradient(420px 300px at 30% 18%,color-mix(in srgb,var(--ice) 6%,transparent),transparent),radial-gradient(380px 260px at 80% 70%,color-mix(in srgb,var(--gold) 7%,transparent),transparent),var(--bg-2)">
+          <svg viewBox="0 0 390 844" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true">
+            <path d="M-20 640 C 80 590, 130 680, 240 620 S 390 520, 430 540" stroke="color-mix(in srgb,var(--ink) 6%,transparent)" stroke-width="16" fill="none"/>
+            <path d="M62 880 C 92 660, 72 430, 156 170 S 206 40, 216 -20" stroke="color-mix(in srgb,var(--ink) 6%,transparent)" stroke-width="12" fill="none"/>
+            <path d="M310 880 C 288 660, 330 390, 392 200" stroke="color-mix(in srgb,var(--ink) 6%,transparent)" stroke-width="12" fill="none"/>
+            <path d="M98 580 C 154 496, 174 392, 246 310 S 306 226, 318 196" stroke="url(#rg)" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 6" fill="none"/>
+            <circle cx="98" cy="580" r="6" fill="var(--gold)"/><circle cx="318" cy="196" r="6" fill="none" stroke="var(--ice)" stroke-width="2.5"/>
+            <defs><linearGradient id="rg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="var(--gold)"/><stop offset="1" stop-color="var(--ice)"/></linearGradient></defs>
+          </svg>
+          <span style="${pinS};left:84px;top:596px">ABDOUN CIRCLE</span>
+          <span style="${pinS};left:196px;top:174px">THE BOULEVARD · ABDALI</span>
+        </div>
+        <button onclick="A.go('r2')" aria-label="Back" style="position:absolute;top:64px;left:20px;z-index:10;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 82%,transparent);border:1px solid var(--line);color:var(--gold-hi);font-size:15px;backdrop-filter:blur(8px)">←</button>
+        <div style="position:absolute;top:64px;right:20px;z-index:10;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:color-mix(in srgb,var(--bg) 82%,transparent);border:1px solid var(--line);backdrop-filter:blur(8px)"><span style="width:7px;height:7px;flex:none;border-radius:50%;background:var(--spotify);box-shadow:0 0 8px color-mix(in srgb,var(--spotify) 60%,transparent)"></span><span style="font-family:var(--mono);font-size:9px;color:var(--ink);letter-spacing:.03em">PREMIUM · JD 5.95 · MIDNIGHT IN AMMAN</span></div>
+        <div style="position:absolute;left:0;right:0;bottom:0;z-index:15;padding:6px 22px 30px;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(18px);border-top:1px solid var(--line);border-radius:26px 26px 0 0;transition:transform .42s cubic-bezier(.3,.8,.3,1);transform:${S.sheetPeek?'translateY(calc(100% - 176px))':'translateY(0)'}">
+          <button onclick="A.toggleSheet()" style="display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;padding:6px 0 14px;font-size:9px;letter-spacing:.24em;color:var(--muted);text-transform:uppercase"><span style="width:44px;height:4px;border-radius:99px;background:var(--line)"></span>${S.sheetPeek?'Swipe up — where to?':'Where to?'}</button>
+          <div style="margin-bottom:12px"><label style="${lbl}">Pickup</label><input value="Abdoun Circle" style="${inp}"></div>
+          <div style="margin-bottom:11px"><label style="${lbl}">Drop-off</label><input value="${S.inputs.do}" oninput="A.setInput('do',this.value)" placeholder="Type a place — or go open" style="${inp}"></div>
+          <div style="display:flex;margin:-2px 0 13px"><button onclick="A.toggleOpen('do')" style="${this.openChip(S.open.do)}">Open ride — no drop-off, pay for what you drive</button></div>
+          <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Saved places</div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:6px">${saved}</div>
+          <p style="font-size:9.5px;color:var(--muted);margin:0 0 13px;letter-spacing:.02em">Long-range fixed quotes — Amman → Dead Sea · Aqaba · QAIA.</p>
+          <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Who's riding?</div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:13px">${who}</div>
+          <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Pay with</div>
+          <div style="display:flex;gap:7px;margin-bottom:11px">
+            <button onclick="A.setPay('apple')" style="${this.payOpt(S.pay==='apple')}"><span style="font-size:15px"></span>Apple Pay</button>
+            <button onclick="A.setPay('visa')" style="${this.payOpt(S.pay==='visa')}"><span style="font-size:12px;font-family:var(--mono)">▭</span>Visa ·· 4821</button>
+            <button onclick="A.setPay('cliq')" style="${this.payOpt(S.pay==='cliq')}"><span style="font-size:12px;font-family:var(--mono)">⌁</span>CliQ</button>
+          </div>
+          <p style="font-size:9.5px;color:var(--mint);margin:-3px 0 11px;letter-spacing:.02em">${X('Your chauffeur never sees how you pay — no "cash or card?" call, ever.','سائقك لا يرى طريقة دفعك — لا مكالمة «كاش أم فيزا؟» أبداً.')}</p>
+          <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">When?</div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:11px">${['Now','In 30 min','Tonight 22:00'].map(l=>`<button onclick="A.pick('when','${l}')" style="${this.chip(sel('when',l),{color:'var(--gold)'})}">${l}</button>`).join('')}</div>
+          <div style="display:flex;gap:8px;margin-bottom:12px"><input placeholder="Promo code — try QUIET10" style="flex:1;min-width:0;background:var(--card);border:1px solid var(--faint);border-radius:12px;padding:11px 14px;font-size:12px;color:var(--ink)"><button onclick="A.applyPromo()" style="flex:none;padding:11px 16px;border-radius:12px;border:1px solid var(--line);color:var(--gold-hi);font-size:12px;font-weight:600">Apply</button></div>
+          ${S.promoApplied?`<div style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--mint);margin:-4px 0 12px"><span style="width:7px;height:7px;border-radius:50%;background:var(--mint)"></span>QUIET10 applied — 10% off this ride</div>`:''}
+          <button onclick="A.go('r4')" style="${btn}">${X('See prices for this route','عرض أسعار هذا المسار')}</button>
+        </div>
+      </section>`;
+    }
+
+    if(sc==='r4'){
+      const pl=['Midnight in Amman','Slow Nights','Arabic Classics'].map(l=>`<button onclick="A.pick('pl','${l}')" style="${this.chip(sel('pl',l),{color:'var(--spotify)'})}">${l}</button>`).join('');
+      return `<section style="${secTall}">
+        ${back('r3','← Map')}
+        <div role="img" aria-label="Route map from Abdoun to Abdali" style="position:relative;height:154px;border-radius:18px;overflow:hidden;border:1px solid var(--line);margin-bottom:12px;background:linear-gradient(color-mix(in srgb,var(--ink) 4%,transparent) 1px,transparent 1px) 0 0/34px 34px,linear-gradient(90deg,color-mix(in srgb,var(--ink) 4%,transparent) 1px,transparent 1px) 0 0/34px 34px,radial-gradient(200px 140px at 20% 22%,color-mix(in srgb,var(--ice) 7%,transparent),transparent),radial-gradient(200px 140px at 84% 80%,color-mix(in srgb,var(--gold) 8%,transparent),transparent),var(--bg-2)">
+          <svg viewBox="0 0 340 154" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true">
+            <path d="M-10 112 C 60 98, 120 132, 200 106 S 330 72, 360 86" stroke="color-mix(in srgb,var(--ink) 6%,transparent)" stroke-width="10" fill="none"/>
+            <path d="M42 170 C 62 112, 42 72, 122 30" stroke="color-mix(in srgb,var(--ink) 6%,transparent)" stroke-width="8" fill="none"/>
+            <path d="M256 170 C 240 112, 276 72, 300 42" stroke="color-mix(in srgb,var(--ink) 6%,transparent)" stroke-width="8" fill="none"/>
+            <path d="M46 120 C 100 96, 150 72, 210 56 S 270 42, 292 42" stroke="url(#rg4)" stroke-width="3" stroke-dasharray="5 6" stroke-linecap="round" fill="none"/>
+            <circle cx="46" cy="120" r="6" fill="var(--gold)"/><circle cx="292" cy="42" r="6" fill="none" stroke="var(--ice)" stroke-width="2.5"/>
+            <defs><linearGradient id="rg4" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="var(--gold)"/><stop offset="1" stop-color="var(--ice)"/></linearGradient></defs>
+          </svg>
+          <span style="position:absolute;left:14px;bottom:14px;white-space:nowrap;font-family:var(--mono);font-size:9px;letter-spacing:.08em;color:var(--ink);background:color-mix(in srgb,var(--bg) 84%,transparent);border:1px solid var(--line);padding:4px 8px;border-radius:6px">A · ABDOUN</span>
+          <span style="position:absolute;right:14px;top:14px;white-space:nowrap;font-family:var(--mono);font-size:9px;letter-spacing:.08em;color:var(--ink);background:color-mix(in srgb,var(--bg) 84%,transparent);border:1px solid var(--line);padding:4px 8px;border-radius:6px">B · ABDALI</span>
+          <span style="position:absolute;left:50%;bottom:14px;transform:translateX(-50%);white-space:nowrap;font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;color:var(--ice);background:color-mix(in srgb,var(--bg) 88%,transparent);border:1px solid color-mix(in srgb,var(--ice) 35%,transparent);padding:4px 10px;border-radius:999px">7.2 KM · 18 MIN</span>
+        </div>
+        <div style="${kick}">Silent ride</div>
+        <h2 style="${h2}">Your price, your car.</h2>
+        <p style="color:var(--muted);font-size:12.5px;line-height:1.55;margin-bottom:16px">Two silent classes for your route. The difference is the car — and the soundtrack.</p>
+        <button onclick="A.pick('tier','prm')" style="${this.tierCard(sel('tier','prm'))}">
+          <span style="flex:none"><svg width="54" height="24" viewBox="0 0 64 28" aria-hidden="true"><path d="M6 20 C7 14 12 12 20 11 L26 6 C28 4.5 33 4 38 4 L45 5 C49 5.5 53 9 55 12.5 C59 13.5 61 15.5 61 18 L60 20.5 L6 20.5 Z" fill="var(--gold)"/><circle cx="18" cy="21" r="4.5" fill="var(--bg)" stroke="var(--gold)" stroke-width="2"/><circle cx="47" cy="21" r="4.5" fill="var(--bg)" stroke="var(--gold)" stroke-width="2"/></svg></span>
+          <span style="flex:1"><span style="display:block;font-size:14px;font-weight:600;margin-bottom:3px;color:var(--ink)">Premium</span><span style="font-size:11.5px;color:var(--muted);line-height:1.4">RAV4 Hybrid · BYD Destroyer 05 class</span></span>
+          <span style="text-align:right;white-space:nowrap"><span style="display:block;font-family:var(--mono);font-size:15px;color:var(--gold-hi)">JD 5.95</span><span style="font-family:var(--mono);font-size:9.5px;color:var(--ice);letter-spacing:.08em">3 MIN AWAY</span></span>
+        </button>
+        <button onclick="A.pick('tier','xpr')" style="${this.tierCard(sel('tier','xpr'))}">
+          <span style="flex:none"><svg width="58" height="24" viewBox="0 0 72 28" aria-hidden="true"><path d="M6 20 C7 14 13 12 22 11 L28 6 C30 4.5 36 4 42 4 L52 5 C56 5.5 60 9 62 12.5 C66 13.5 69 15.5 69 18 L68 20.5 L6 20.5 Z" fill="url(#cg)"/><circle cx="20" cy="21" r="4.5" fill="var(--bg)" stroke="var(--gold-hi)" stroke-width="2"/><circle cx="54" cy="21" r="4.5" fill="var(--bg)" stroke="var(--gold-hi)" stroke-width="2"/><defs><linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--gold-hi)"/><stop offset="1" stop-color="var(--gold-deep)"/></linearGradient></defs></svg></span>
+          <span style="flex:1"><span style="display:block;font-size:14px;font-weight:600;margin-bottom:3px;color:var(--ink)">Extra Premium</span><span style="font-size:11.5px;color:var(--muted);line-height:1.4">BMW X5 class · your own playlist in the cabin</span></span>
+          <span style="text-align:right;white-space:nowrap"><span style="display:block;font-family:var(--mono);font-size:15px;color:var(--gold-hi)">JD 7.20</span><span style="font-family:var(--mono);font-size:9.5px;color:var(--ice);letter-spacing:.08em">6 MIN AWAY</span></span>
+        </button>
+        ${sel('tier','xpr')?`<div style="margin:2px 0 12px">
+          <div style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);margin-bottom:9px"><span style="width:8px;height:8px;border-radius:50%;background:var(--spotify);box-shadow:0 0 8px color-mix(in srgb,var(--spotify) 60%,transparent)"></span><b style="color:var(--ink);font-weight:600">Spotify connected</b> — pick tonight's playlist · + JD 1.50</div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap">${pl}<button onclick="A.go('s1')" style="${this.chip(false,{color:'var(--ice)',dashed:true})}">Edit in Settings</button></div>
+          <div style="display:flex;gap:8px;margin-top:9px"><input type="url" placeholder="…or paste any link — Spotify, Anghami, YouTube" style="flex:1;min-width:0;background:var(--card);border:1px solid var(--faint);border-radius:12px;padding:11px 14px;font-size:11.5px;color:var(--ink)"><button onclick="A.t('Sent to your driver, silently','var(--ice)')" style="flex:none;padding:11px 16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--spotify) 45%,transparent);color:var(--spotify);font-size:11.5px;font-weight:600">Add</button></div>
+        </div>`:''}
+        <p style="font-size:10.5px;color:var(--muted);text-align:center;margin:6px 0 12px;letter-spacing:.02em">Waiting over 5 min adds JD 0.10 / min — metered live, shown before you book.</p>
+        <div style="flex:1;min-height:8px"></div>
+        <button onclick="A.go('r5')" style="${btn}">${X('Request your chauffeur','اطلب سائقك')}</button>
+      </section>`;
+    }
+
+    if(sc==='r5'){
+      return `<section style="position:relative;height:844px;animation:screenIn .4s ease;overflow:hidden">
+        <div role="img" aria-label="Live map — your captain Omar approaching the pickup" style="position:absolute;inset:0;background:linear-gradient(color-mix(in srgb,var(--ink) 4%,transparent) 1px,transparent 1px) 0 0/46px 46px,linear-gradient(90deg,color-mix(in srgb,var(--ink) 4%,transparent) 1px,transparent 1px) 0 0/46px 46px,radial-gradient(440px 320px at 40% 26%,color-mix(in srgb,var(--ice) 6%,transparent),transparent),radial-gradient(420px 300px at 44% 56%,color-mix(in srgb,var(--gold) 8%,transparent),transparent),var(--bg-2)">
+          <svg viewBox="0 0 390 640" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true">
+            <path d="M-20 300 C 80 270 150 340 250 300 S 400 240 430 262" stroke="color-mix(in srgb,var(--ink) 6%,transparent)" stroke-width="15" fill="none"/>
+            <path d="M118 680 C 140 460 108 300 182 110" stroke="color-mix(in srgb,var(--ink) 6%,transparent)" stroke-width="11" fill="none"/>
+            <path d="M312 680 C 296 470 330 300 348 150" stroke="color-mix(in srgb,var(--ink) 6%,transparent)" stroke-width="11" fill="none"/>
+            <path d="M-20 470 C 90 440 180 490 280 452 S 420 410 440 428" stroke="color-mix(in srgb,var(--ink) 6%,transparent)" stroke-width="10" fill="none"/>
+            <path id="route05" d="M312 120 C 300 210 252 244 222 300 S 182 384 168 430" stroke="url(#rg5)" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <g transform="translate(168,430)"><circle r="16" fill="color-mix(in srgb,var(--gold) 16%,transparent)"><animate attributeName="r" values="14;30;14" dur="2.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".55;0;.55" dur="2.6s" repeatCount="indefinite"/></circle><circle r="9.5" fill="var(--bg)" stroke="var(--gold)" stroke-width="3"/><circle r="3.6" fill="var(--gold)"/></g>
+            <g><circle r="16" fill="color-mix(in srgb,var(--ice) 22%,transparent)"/><g><rect x="-15" y="-8.5" width="30" height="17" rx="6" fill="var(--gold)"/><rect x="-5" y="-6" width="11" height="12" rx="3" fill="color-mix(in srgb,#05050B 55%,var(--gold))"/><circle cx="13.5" cy="-3.5" r="1.5" fill="#FFF6DF"/><circle cx="13.5" cy="3.5" r="1.5" fill="#FFF6DF"/></g><animateMotion dur="5.5s" repeatCount="indefinite" rotate="auto" keyPoints="0;0.92;0.92" keyTimes="0;0.8;1" calcMode="spline" keySplines="0.4 0 0.2 1;0 0 1 1"><mpath href="#route05"></mpath></animateMotion></g>
+            <defs><linearGradient id="rg5" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ice)"/><stop offset="1" stop-color="var(--gold)"/></linearGradient></defs>
+          </svg>
+        </div>
+        <div style="position:absolute;top:0;left:0;right:0;height:150px;z-index:8;pointer-events:none;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 92%,transparent),transparent)"></div>
+        <button onclick="A.go('r4')" aria-label="Back" style="position:absolute;top:64px;left:20px;z-index:10;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 82%,transparent);border:1px solid var(--line);color:var(--gold-hi);font-size:15px;backdrop-filter:blur(8px)">←</button>
+        <div style="position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:10;display:flex;align-items:center;gap:9px;padding:9px 15px;border-radius:999px;background:color-mix(in srgb,var(--bg) 86%,transparent);border:1px solid color-mix(in srgb,var(--mint) 34%,transparent);backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.28)"><span style="width:8px;height:8px;flex:none;border-radius:50%;background:var(--mint);box-shadow:0 0 10px var(--mint);animation:glowPulse 1.8s ease-in-out infinite"></span><span style="font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--ink);white-space:nowrap">OMAR · 3 MIN AWAY</span></div>
+        <div style="position:absolute;left:0;right:0;bottom:0;z-index:15;padding:8px 22px 30px;background:color-mix(in srgb,var(--bg) 95%,transparent);backdrop-filter:blur(18px);border-top:1px solid var(--line);border-radius:26px 26px 0 0;box-shadow:0 -14px 40px rgba(0,0,0,.28)">
+          <div style="width:44px;height:4px;border-radius:99px;background:var(--line);margin:2px auto 16px"></div>
+          <div style="display:flex;align-items:center;gap:5px;margin-bottom:16px"><div style="flex:1;height:3px;border-radius:99px;background:var(--mint)"></div><div style="flex:1;height:3px;border-radius:99px;background:var(--mint)"></div><div style="flex:1;height:3px;border-radius:99px;background:linear-gradient(90deg,var(--mint),var(--faint))"></div><div style="flex:1;height:3px;border-radius:99px;background:var(--faint)"></div></div>
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:16px"><div><div style="font-family:var(--serif);font-size:30px;line-height:1;color:var(--ink-hi)">Arriving in 3 min</div><div style="font-size:12px;color:var(--muted);margin-top:6px">Omar is 700 m away · heading to Abdoun Circle</div></div><div style="text-align:right;flex:none"><div style="font-family:var(--mono);font-size:12px;color:var(--ice)">0.7 KM</div><div style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:3px">to you</div></div></div>
+          <div style="display:flex;align-items:center;gap:14px;padding:14px;border-radius:16px;background:linear-gradient(180deg,var(--card-2),var(--card));border:1px solid var(--faint);margin-bottom:12px">
+            <div style="position:relative;flex:none"><div style="width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--gold) 24%,var(--card-2)),var(--card));border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:22px;color:var(--gold-hi)">O</div><span style="position:absolute;bottom:-2px;right:-2px;width:18px;height:18px;border-radius:50%;background:var(--mint);border:2px solid var(--bg);display:flex;align-items:center;justify-content:center;font-size:9px;color:#06251A">✓</span></div>
+            <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600;color:var(--ink);margin-bottom:3px">Omar K.</div><div style="font-size:11.5px;color:var(--muted)">BMW X5 · Graphite</div><div style="display:flex;gap:10px;margin-top:6px;font-family:var(--mono);font-size:10.5px"><span style="color:var(--gold-hi)">4.97★</span><span style="color:var(--mint)">99.2% silent</span><span style="color:var(--muted)">1,204 rides</span></div></div>
+            <div style="flex:none;text-align:center;padding:8px 11px;border-radius:11px;background:color-mix(in srgb,var(--ink) 4%,transparent);border:1px solid var(--faint)"><div style="font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--ink-hi)">22-41368</div><div style="font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:3px">Plate</div></div>
+          </div>
+          <div style="font-family:var(--mono);font-size:8.5px;letter-spacing:.12em;color:var(--muted);text-align:center;margin-bottom:11px">TELEMETRY — GPS LIVE ±3 M · PING 34 MS · ETA SYNC 1.2 S</div>
+          <div style="display:flex;gap:9px;margin-bottom:11px"><button onclick="A.t('Silent chat opened with Omar','var(--ice)')" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:13px;border-radius:14px;border:1px solid var(--line);color:var(--ink);font-weight:500;font-size:13px">✎ Message silently</button><button onclick="A.t('Live trip shared with Mom','var(--mint)')" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:13px;border-radius:14px;border:1px solid var(--line);color:var(--ink);font-weight:500;font-size:13px">◈ Share trip</button></div>
+          <button onclick="A.go('r6')" style="${btn};margin-bottom:9px">Meet Omar — start the ride</button>
+          <p style="font-size:10.5px;color:var(--muted);text-align:center;line-height:1.6">Calling is emergency-only — everything else stays silent. Only Omar can cancel now.</p>
+        </div>
+      </section>`;
+    }
+
+    if(sc==='r6'){
+      const heroTabs=[['a','Wave'],['b','Orb'],['c','Minimal']].map(([d,n])=>`<button onclick="A.setHero('${d}')" style="${this.heroSeg(S.heroDir===d)}">${n}</button>`).join('');
+      const waves=Array.from({length:28},(_,i)=>`<i style="width:3px;height:${16+((i*11)%22)}px;border-radius:2px;background:linear-gradient(180deg,var(--mint),color-mix(in srgb,var(--mint) 12%,transparent));transform-origin:bottom;animation:breatheBar ${2.6+(i%5)*0.34}s ease-in-out infinite;animation-delay:${(i%9)*0.13}s"></i>`).join('');
+      const heroA=`<div style="text-align:center;margin-bottom:8px"><div style="font-size:11px;letter-spacing:.34em;text-transform:uppercase;color:var(--mint);font-weight:600;margin-bottom:8px">${X('Silence held','الهدوء محفوظ')}</div><div style="font-family:var(--mono);font-weight:500;font-size:48px;line-height:1;color:var(--ink-hi);font-variant-numeric:tabular-nums;letter-spacing:-.01em;text-shadow:0 0 40px color-mix(in srgb,var(--mint) 26%,transparent)">12:47</div><div style="font-size:11px;color:var(--muted);margin-top:8px;letter-spacing:.04em">${X('on-device acoustic analysis · never recorded · never uploaded','تحليل صوتي على الجهاز · لا تسجيل · لا رفع')}</div></div><div style="display:flex;align-items:flex-end;justify-content:center;gap:3px;height:48px;margin:10px 0 16px">${waves}</div>`;
+      const heroB=`<div style="position:relative;height:236px;display:flex;align-items:center;justify-content:center;margin:6px 0 14px"><span style="position:absolute;width:150px;height:150px;border-radius:50%;border:1px solid color-mix(in srgb,var(--mint) 40%,transparent);animation:orbRing 4.4s ease-out infinite"></span><span style="position:absolute;width:150px;height:150px;border-radius:50%;border:1px solid color-mix(in srgb,var(--gold) 34%,transparent);animation:orbRing 4.4s ease-out infinite;animation-delay:1.5s"></span><span style="position:absolute;width:150px;height:150px;border-radius:50%;border:1px solid color-mix(in srgb,var(--mint) 26%,transparent);animation:orbRing 4.4s ease-out infinite;animation-delay:2.9s"></span><div style="position:absolute;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--mint) 16%,transparent),color-mix(in srgb,var(--gold) 6%,transparent) 55%,transparent 72%);animation:breathe 5s ease-in-out infinite"></div><div style="position:relative;text-align:center;z-index:2"><div style="font-size:10px;letter-spacing:.32em;text-transform:uppercase;color:var(--mint);font-weight:600;margin-bottom:5px">${X('Silence held','الهدوء محفوظ')}</div><div style="font-family:var(--mono);font-weight:500;font-size:42px;line-height:1;color:var(--ink-hi);font-variant-numeric:tabular-nums;letter-spacing:-.01em">12:47</div></div></div><div style="text-align:center;font-size:11px;color:var(--muted);margin-bottom:14px;letter-spacing:.04em">${X('on-device acoustic analysis · never recorded','تحليل صوتي على الجهاز · لا تسجيل')}</div>`;
+      const heroC=`<div style="text-align:center;margin:26px 0 22px"><div style="font-size:10px;letter-spacing:.4em;text-transform:uppercase;color:var(--mint);font-weight:600;margin-bottom:18px">${X('Silence held','الهدوء محفوظ')}</div><div style="font-family:var(--mono);font-weight:500;font-size:60px;line-height:1;color:var(--ink-hi);font-variant-numeric:tabular-nums;letter-spacing:-.01em">12:47</div><div style="width:64px;height:1px;background:var(--gold);opacity:.6;margin:22px auto 16px"></div><div style="height:1px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--mint) 50%,transparent),transparent);margin:0 30px 14px"></div><div style="font-size:11px;color:var(--muted);letter-spacing:.06em">${X('on-device acoustic analysis · never recorded','تحليل صوتي على الجهاز · لا تسجيل')}</div></div>`;
+      const groups=[
+        {title:'Comfort',items:[['❄','Cooler'],['☀','Warmer'],['◐','Dim the lights'],['⊞','Windows down'],['♨','Seat heat'],['⊘','No AC noise']]},
+        {title:'The route',items:[['▽','Slower, please'],['＋','Add a stop'],['⤴','Fastest way'],['◔','No rush'],['⚑','Pull over a moment'],['◎','Are we close?']]},
+        {title:'Music',items:[['▾','Volume down'],['▴','Volume up'],['↦','Skip track'],['⏸','Pause music'],['♺','My playlist']]}
+      ].map(g=>`<div style="font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);font-weight:600;margin:2px 0 7px">${g.title}</div><div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:11px">${g.items.map(([ic,label])=>`<button onclick="A.sendSilent('${label}')" style="display:flex;align-items:center;gap:6px;padding:9px 13px;border-radius:999px;border:1px solid var(--line);color:var(--gold-hi);font-size:11.5px;letter-spacing:.02em"><span style="color:var(--gold);font-size:12px">${ic}</span>${label}</button>`).join('')}</div>`).join('');
+      const notes=['Thank you','Give me 2 minutes','Change of plan — one more stop','Please keep the doors locked'].map(l=>`<button onclick="A.sendNote('${l}')" style="display:flex;align-items:center;gap:6px;padding:9px 13px;border-radius:999px;border:1px dashed var(--line);color:var(--muted);font-size:11.5px;letter-spacing:.02em"><span style="color:var(--gold)">✎</span>${l}</button>`).join('');
+      return `<section style="${secTall}">
+        <div style="display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--muted);margin-bottom:14px"><span style="color:var(--ink)">Abdoun</span><span style="flex:1;height:1px;background:linear-gradient(90deg,var(--line),color-mix(in srgb,var(--ice) 40%,transparent))"></span><span style="font-family:var(--mono);font-size:10px;color:var(--ice)">11 MIN LEFT</span><span style="flex:1;height:1px;background:linear-gradient(90deg,color-mix(in srgb,var(--ice) 40%,transparent),var(--line))"></span><span style="color:var(--ink)">Abdali</span></div>
+        <div style="display:flex;gap:5px;padding:4px;border-radius:11px;margin-bottom:12px;background:var(--card);border:1px solid var(--faint)">${heroTabs}</div>
+        ${S.heroDir==='a'?heroA:S.heroDir==='b'?heroB:heroC}
+        <div style="display:flex;flex-direction:column;align-items:center;gap:7px;margin-bottom:12px">
+          <span style="display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:var(--mint);border:1px solid color-mix(in srgb,var(--mint) 40%,transparent);border-radius:999px;padding:6px 12px"><span style="width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 8px var(--mint)"></span>${X('PRIVACY LOCK · PROCESSED ON THIS PHONE ONLY','قفل الخصوصية · معالجة محلية فقط')}</span>
+          <span style="font-family:var(--mono);font-size:8.5px;letter-spacing:.12em;color:var(--muted)">GPS ±3 M · PING 34 MS · ACOUSTIC 16 KHZ · UPLINK 0 B</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:13px">
+          <div style="display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:12px;background:var(--card);border:1px solid var(--faint);font-size:12px"><span style="width:7px;height:7px;flex:none;border-radius:50%;background:var(--spotify);box-shadow:0 0 8px color-mix(in srgb,var(--spotify) 50%,transparent)"></span>Your playlist — "Midnight in Amman"<span style="margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--muted)">TRACK 4</span></div>
+          <div style="display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:12px;background:var(--card);border:1px solid var(--faint);font-size:12px"><span style="width:7px;height:7px;flex:none;border-radius:50%;background:var(--mint);box-shadow:0 0 8px color-mix(in srgb,var(--mint) 60%,transparent)"></span>Driver voice — none this ride<span style="margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--muted)">0 EVENTS</span></div>
+          <div style="display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:12px;background:var(--card);border:1px solid var(--faint);font-size:12px"><span style="width:7px;height:7px;flex:none;border-radius:50%;background:var(--ice)"></span>You may speak first — Omar can answer you<span style="margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--ice)">RIDER-FIRST · 30S</span></div>
+        </div>
+        <p style="font-size:10px;color:var(--muted);margin:-4px 0 12px;letter-spacing:.02em;line-height:1.6">Talk to Omar whenever you like — his answer never counts against him. If he starts a conversation, the alarm fires.</p>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><span style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)">${X('Ask without a word','اطلب دون كلمة')}</span><span style="flex:1;height:1px;background:var(--faint)"></span><span style="font-family:var(--mono);font-size:9px;color:var(--ice);letter-spacing:.06em">SILENT · INSTANT</span></div>
+        ${groups}
+        <div style="font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);font-weight:600;margin:2px 0 7px">Send a quick note</div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px">${notes}</div>
+        <p style="font-size:10px;color:var(--muted);margin-bottom:12px;letter-spacing:.02em">Every request lands on the driver's screen as text — never a word spoken. It won't break your silence streak.</p>
+        <div style="flex:1;min-height:8px"></div>
+        <button onclick="A.t('Cabin unmuted · support alerted','var(--alert)')" style="display:flex;align-items:center;justify-content:center;width:100%;padding:15px 20px;border-radius:14px;border:1px solid color-mix(in srgb,var(--alert) 50%,transparent);color:var(--alert);font-weight:500;font-size:13.5px;margin-bottom:10px">Emergency — unmute the cabin &amp; alert support</button>
+        <button onclick="A.go('r7')" style="display:flex;align-items:center;justify-content:center;width:100%;padding:14px 20px;border-radius:14px;border:1px solid var(--line);color:var(--ink);font-weight:500;font-size:13.5px">Skip ahead — end of ride</button>
+      </section>`;
+    }
+
+    if(sc==='r7'){
+      const payLabel=S.pay==='apple'?'APPLE PAY':S.pay==='visa'?'VISA ·· 4821':S.pay==='cliq'?'CLIQ · INSTANT':'CASH';
+      const rl=(l,v)=>`<div style="display:flex;justify-content:space-between;padding:8px 2px;font-size:13px;border-bottom:1px dashed var(--faint)"><span style="color:var(--muted)">${l}</span><span style="font-family:var(--mono)">${v}</span></div>`;
+      const tips=['JD 1','JD 2','JD 5','No tip'].map(l=>`<button onclick="A.setTip('${l}')" style="${this.tipCard(S.tip===l)}">${l}</button>`).join('');
+      return `<section style="${secTall}">
+        <div style="${kick}">Ride complete · NT-1042</div>
+        <h2 style="${h2};margin-bottom:14px">A perfectly silent ride.</h2>
+        <div style="border:1px solid color-mix(in srgb,var(--mint) 32%,transparent);border-radius:14px;padding:14px 16px;margin-bottom:13px;background:linear-gradient(180deg,color-mix(in srgb,var(--mint) 7%,transparent),transparent)">
+          <div style="font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--mint);font-weight:600;margin-bottom:9px">Silence report</div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0"><span style="color:var(--muted)">Driver words spoken</span><span style="font-family:var(--mono);color:var(--ink)">0</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0"><span style="color:var(--muted)">Monitored</span><span style="font-family:var(--mono);color:var(--ink)">24 min · on-device</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0"><span style="color:var(--muted)">Omar's silence streak</span><span style="font-family:var(--mono);color:var(--ink)">42 rides</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;margin-bottom:13px">${rl('Base','JD 1.70')}${rl('Distance · 7.2 km','JD 2.60')}${rl('Time · 18 min','JD 1.00')}${rl('Waiting · 3 min','JD 0.30')}${rl('Your playlist','JD 1.50')}<div style="display:flex;justify-content:space-between;padding:13px 2px 0;font-size:14px"><span style="color:var(--ink);font-weight:600">Total</span><span style="font-family:var(--mono);color:var(--gold-hi);font-size:17px">JD 7.10</span></div></div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);margin-bottom:14px">Paid without a word —<span style="font-family:var(--mono);font-size:10.5px;color:var(--ice);border:1px solid color-mix(in srgb,var(--ice) 30%,transparent);border-radius:999px;padding:4px 10px">${payLabel}</span></div>
+        <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Tip Omar — for a perfectly silent ride</div>
+        <div style="display:flex;gap:8px;margin-bottom:16px">${tips}</div>
+        <div style="display:flex;gap:10px;margin-bottom:13px"><button onclick="A.t('Thank you — your ratings are saved','var(--gold)')" style="flex:1;text-align:center;padding:12px 8px;border-radius:12px;background:var(--card);border:1px solid var(--faint)"><div style="color:var(--gold);letter-spacing:3px;font-size:14px;margin-bottom:5px">★★★★★</div><div style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)">The driving</div></button><button onclick="A.t('Thank you — your ratings are saved','var(--gold)')" style="flex:1;text-align:center;padding:12px 8px;border-radius:12px;background:var(--card);border:1px solid var(--faint)"><div style="color:var(--gold);letter-spacing:3px;font-size:14px;margin-bottom:5px">★★★★★</div><div style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)">The silence</div></button></div>
+        <div style="flex:1;min-height:8px"></div>
+        <button onclick="A.go('r2')" style="${btn}">Book another</button>
+      </section>`;
+    }
+
+    if(sc==='r8'){
+      const durs=[['30','minutes','JD 7'],['60','minutes','JD 12'],['120','minutes','JD 21']].map(([m,l,p])=>`<button onclick="A.pick('dur','${m}')" style="${this.durCard(sel('dur',m))}"><span style="font-family:var(--serif);font-size:24px;color:var(--ink);line-height:1">${m}</span><span style="display:block;font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:5px 0 7px">${l}</span><span style="font-family:var(--mono);font-size:12.5px;color:var(--gold-hi)">${p}</span></button>`).join('');
+      const vibes=['The Boulevard loop','Rainbow Street','Rooftop circuit','Surprise me'].map(l=>`<button onclick="A.pick('vibe','${l}')" style="${this.chip(sel('vibe',l),{color:'var(--gold)'})}">${l}</button>`).join('');
+      const pl2=['Slow Nights','Midnight in Amman','Arabic Classics'].map(l=>`<button onclick="A.pick('pl2','${l}')" style="${this.chip(sel('pl2',l),{color:'var(--spotify)'})}">${l}</button>`).join('');
+      const s=this.sw(S.tog.chat);
+      return `<section style="${secTall}">
+        ${back('r2','← All rides')}
+        <div style="${kick}">Night drive</div>
+        <h2 style="${h2}">No destination. Just the city.</h2>
+        <p style="color:var(--muted);font-size:12.5px;line-height:1.55;margin-bottom:16px">A fixed price, your soundtrack, and streets at night. Talking allowed — if you want it.</p>
+        <div style="margin-bottom:11px"><label style="${lbl}">Pickup</label><input value="Rainbow Street" style="${inp}"></div>
+        <div style="margin-bottom:11px"><label style="${lbl}">Drop-off — optional</label><input value="${S.inputs.do8}" oninput="A.setInput('do8',this.value)" placeholder="End somewhere? Type it here" style="${inp}"></div>
+        <div style="display:flex;margin:-2px 0 13px"><button onclick="A.toggleOpen('do8')" style="${this.openChip(S.open.do8)}">Open ride — loop the city, end where you started</button></div>
+        <div style="display:flex;gap:9px;margin-bottom:13px">${durs}</div>
+        <div style="display:flex;align-items:center;gap:12px;padding:13px 16px;border-radius:14px;background:var(--card);border:1px solid var(--faint);margin-bottom:13px"><span style="flex:1"><span style="display:block;font-size:13px;font-weight:600;margin-bottom:2px;color:var(--ink)">Chat with the chauffeur</span><span style="font-size:11px;color:var(--muted)">Off, and night-drive rules become silent-ride rules</span></span><button onclick="A.toggleSw('chat')" style="${s.track}"><span style="${s.knob}"></span></button></div>
+        <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Tonight's routes</div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:13px">${vibes}</div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);margin-bottom:9px"><span style="width:8px;height:8px;border-radius:50%;background:var(--spotify);box-shadow:0 0 8px color-mix(in srgb,var(--spotify) 60%,transparent)"></span><b style="color:var(--ink);font-weight:600">Spotify connected</b> — tonight's soundtrack</div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px">${pl2}</div>
+        <div style="flex:1;min-height:8px"></div>
+        <button onclick="A.go('r5')" style="${btn}">Start tonight's drive</button>
+      </section>`;
+    }
+
+    if(sc==='r9'){
+      const chfs=[['1','hour','JD 6'],['2','hours','JD 10'],['½','day','JD 22']].map(([m,l,p])=>`<button onclick="A.pick('chf','${m}')" style="${this.durCard(sel('chf',m))}"><span style="font-family:var(--serif);font-size:24px;color:var(--ink);line-height:1">${m}</span><span style="display:block;font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:5px 0 7px">${l}</span><span style="font-family:var(--mono);font-size:12.5px;color:var(--gold-hi)">${p}</span></button>`).join('');
+      const s=this.sw(S.tog.silent);
+      const vrow=(k,v,c)=>`<div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0"><span style="color:var(--muted)">${k}</span><span style="font-family:var(--mono);color:${c}">${v}</span></div>`;
+      return `<section style="${secTall}">
+        ${back('r2','← All rides')}
+        <div style="${kick}">Your car, our driver</div>
+        <h2 style="${h2}">Long day? Hand over the keys.</h2>
+        <p style="color:var(--muted);font-size:12.5px;line-height:1.55;margin-bottom:16px">A vetted chauffeur arrives, drives your own car — errands, appointments, the whole afternoon — then hands the keys back.</p>
+        <div style="margin-bottom:11px"><label style="${lbl}">Pickup — where's your car?</label><input value="Home — Khalda" style="${inp}"></div>
+        <div style="margin-bottom:11px"><label style="${lbl}">Drop-off — optional</label><input value="${S.inputs.do9}" oninput="A.setInput('do9',this.value)" placeholder="A destination — or keep it open" style="${inp}"></div>
+        <div style="display:flex;margin:-2px 0 13px"><button onclick="A.toggleOpen('do9')" style="${this.openChip(S.open.do9)}">Open booking — errands around town, by the hour</button></div>
+        <div style="display:flex;gap:9px;margin-bottom:13px">${chfs}</div>
+        <div style="display:flex;align-items:center;gap:12px;padding:13px 16px;border-radius:14px;background:var(--card);border:1px solid var(--faint);margin-bottom:13px"><span style="flex:1"><span style="display:block;font-size:13px;font-weight:600;margin-bottom:2px;color:var(--ink)">Silent mode</span><span style="font-size:11px;color:var(--muted)">Same monitoring as a Silent Ride — optional here</span></span><button onclick="A.toggleSw('silent')" style="${s.track}"><span style="${s.knob}"></span></button></div>
+        <div style="background:linear-gradient(180deg,var(--card-2),var(--card));border:1px solid var(--faint);border-radius:16px;padding:16px 18px;margin-bottom:14px"><div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:10px">Before your chauffeur arrives</div>${vrow('Car insurance on file','VERIFIED','var(--mint)')}${vrow('Chauffeur licence class','CHECKED','var(--mint)')}${vrow('Trip fully GPS-logged','ALWAYS','var(--ice)')}</div>
+        <div style="flex:1;min-height:8px"></div>
+        <button onclick="A.go('r5')" style="${btn}">Find my chauffeur</button>
+      </section>`;
+    }
+
+    if(sc==='h1'){
+      const HF=S.sel.hf;
+      const rows=[['Silent','I','Abdoun → Abdali','Tonight 21:32 · Premium','JD 7.10','0 WORDS','var(--mint)'],['Night','II','Night drive · open ride','Wed · 60 min from Rainbow St','JD 12.00','CHAT ON','var(--ice)'],['Chauffeur','III','Chauffeur · your BMW X5','Tue · 2 hours · errands','JD 10.00','SILENT','var(--mint)'],['Silent','I','University → Home','Sun · Standard · booked for Sara','JD 4.10','1 EVENT','var(--alert)'],['Silent','I','Home → Boulevard','Sat · Extra Premium · Slow Nights','JD 8.70','0 WORDS','var(--mint)']].filter(x=>HF==='All'||x[0]===HF).map(([type,r,t,sub,p,b,c])=>`<button onclick="A.go('r7')" style="display:flex;align-items:center;gap:13px;width:100%;text-align:left;padding:12px 12px;border-radius:14px;background:var(--card);border:1px solid var(--faint);margin-bottom:8px"><span style="width:40px;height:40px;flex:none;border-radius:12px;background:var(--card-2);border:1px solid var(--faint);display:flex;align-items:center;justify-content:center;font-family:var(--serif);color:var(--gold);font-size:16px">${r}</span><span style="flex:1;min-width:0"><span style="display:block;font-size:13.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</span><span style="display:block;font-size:10.5px;color:var(--muted);margin-top:2px">${sub}</span></span><span style="text-align:right;flex:none"><span style="display:block;font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:${c};border:1px solid color-mix(in srgb,${c} 34%,transparent);border-radius:999px;padding:3px 8px;margin-bottom:5px">${b}</span><span style="font-family:var(--mono);font-size:12px;color:var(--ink)">${p}</span></span></button>`).join('')||`<p style="text-align:center;color:var(--muted);font-size:12px;padding:24px 0">No rides in this filter yet.</p>`;
+      return `<section style="min-height:844px;padding:64px 24px 92px;display:flex;flex-direction:column;animation:screenIn .4s ease">
+        <div style="${kick}">${X('History','السجلّ')}</div>
+        <h2 style="font-family:var(--serif);font-weight:500;font-size:30px;line-height:1.12;color:var(--ink-hi);margin-bottom:14px">${X('Your quiet ledger.','سجلّك الهادئ.')}</h2>
+        <div style="border-radius:18px;border:1px solid color-mix(in srgb,var(--mint) 26%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--mint) 8%,transparent),var(--card));padding:18px 18px 16px;margin-bottom:12px">
+          <div style="display:flex;align-items:flex-end;gap:13px;margin-bottom:14px">
+            <div style="font-family:var(--serif);font-size:52px;line-height:.82;color:var(--ink-hi)">0</div>
+            <div style="padding-bottom:5px"><div style="font-size:13.5px;color:var(--ink);font-weight:600">${X('words spoken to you','كلمة قيلت لك')}</div><div style="font-size:11px;color:var(--muted)">${X('across 12 silent rides in July','في ١٢ رحلة صامتة خلال تموز')}</div></div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--muted);margin-bottom:6px"><span>${X('SILENCE RATE','نسبة الهدوء')}</span><span style="color:var(--mint)">92% · 5-RIDE STREAK</span></div>
+          <div style="height:6px;border-radius:99px;background:var(--faint);overflow:hidden"><div style="height:100%;width:92%;border-radius:99px;background:linear-gradient(90deg,var(--mint),color-mix(in srgb,var(--mint) 35%,transparent))"></div></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:14px">
+          <div style="flex:1;text-align:center;padding:11px 8px;border-radius:12px;background:var(--card);border:1px solid var(--faint)"><div style="font-family:var(--mono);font-size:15px;color:var(--ink-hi)">14</div><div style="font-size:8px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);margin-top:3px">${X('Rides','رحلات')}</div></div>
+          <div style="flex:1;text-align:center;padding:11px 8px;border-radius:12px;background:var(--card);border:1px solid var(--faint)"><div style="font-family:var(--mono);font-size:15px;color:var(--ink-hi)">84.60</div><div style="font-size:8px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);margin-top:3px">${X('JD spent','دينار')}</div></div>
+          <div style="flex:1;text-align:center;padding:11px 8px;border-radius:12px;background:var(--card);border:1px solid var(--faint)"><div style="font-family:var(--mono);font-size:15px;color:var(--gold-hi)">4.9★</div><div style="font-size:8px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);margin-top:3px">${X('You gave','قيّمت')}</div></div>
+        </div>
+        <div style="display:flex;gap:7px;margin-bottom:12px">${[['All',X('All','الكل')],['Silent',X('Silent','صامتة')],['Night',X('Night','ليلية')],['Chauffeur',X('Chauffeur','سائق')]].map(([v,l])=>`<button onclick="A.pick('hf','${v}')" style="${this.chip(HF===v,{color:'var(--gold)',pad:'8px 13px'})}">${l}</button>`).join('')}</div>
+        ${rows}
+        <div style="flex:1;min-height:6px"></div>
+        <p style="font-size:11px;color:var(--muted);text-align:center;margin-top:6px">${X('Tap any ride for its receipt and silence report.','اضغط أي رحلة لعرض إيصالها وتقرير الهدوء.')}</p>
+      </section>`;
+    }
+
+    if(sc==='s2'){
+      const pm=(ic,name,endHtml,sub)=>`<div style="display:flex;align-items:center;gap:11px;padding:12px 14px;border-radius:12px;font-size:13px;background:var(--card);border:1px solid var(--faint);margin-bottom:6px"><span style="width:20px;text-align:center;color:var(--gold)">${ic}</span><span style="flex:1;color:var(--ink)">${name}${sub?`<span style="display:block;font-size:10.5px;color:var(--muted);margin-top:2px">${sub}</span>`:''}</span>${endHtml}</div>`;
+      const act=(t,sub,v,c)=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 2px;font-size:12.5px;border-bottom:1px dashed var(--faint)"><span style="flex:1"><span style="color:var(--ink)">${t}</span><span style="display:block;font-size:10px;color:var(--muted);margin-top:2px">${sub}</span></span><span style="font-family:var(--mono);color:${c}">${v}</span></div>`;
+      return `<section style="min-height:844px;padding:64px 24px 92px;display:flex;flex-direction:column;animation:screenIn .4s ease">
+        <div style="text-align:center;padding:22px 16px;margin-bottom:14px;border-radius:16px;background:linear-gradient(180deg,var(--card-2),var(--card));border:1px solid var(--faint)"><div style="font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">no.talk balance</div><div style="font-family:var(--mono);font-weight:500;font-size:40px;line-height:1;color:var(--ink-hi);font-variant-numeric:tabular-nums"><span style="font-size:20px;color:var(--muted)">JD</span> 18.50</div></div>
+        <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Add money</div>
+        <div style="display:flex;gap:8px;margin-bottom:14px"><button onclick="A.t('JD 10 added to your balance','var(--mint)')" style="flex:1;padding:12px 6px;border-radius:12px;border:1px solid color-mix(in srgb,var(--mint) 40%,transparent);color:var(--mint);font-family:var(--mono);font-size:12.5px">+ JD 10</button><button onclick="A.t('JD 20 added to your balance','var(--mint)')" style="flex:1;padding:12px 6px;border-radius:12px;border:1px solid color-mix(in srgb,var(--mint) 40%,transparent);color:var(--mint);font-family:var(--mono);font-size:12.5px">+ JD 20</button><button onclick="A.t('JD 50 added to your balance','var(--mint)')" style="flex:1;padding:12px 6px;border-radius:12px;border:1px solid color-mix(in srgb,var(--mint) 40%,transparent);color:var(--mint);font-family:var(--mono);font-size:12.5px">+ JD 50</button></div>
+        <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Payment methods</div>
+        <div style="margin-bottom:15px">${pm('','Apple Pay','<span style="font-family:var(--mono);font-size:10.5px;color:var(--mint)">DEFAULT</span>')}${pm('▭','Visa ·· 4821','<span style="color:var(--muted)">›</span>')}${pm('⌁','CliQ','<span style="color:var(--muted)">›</span>','Instant from your bank — Jordan’s payment rail')}</div>
+        <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Activity</div>
+        <div style="margin-bottom:12px">${act('Silent ride · Abdali','Tonight 21:32 · Apple Pay','− 7.10','var(--ink)')}${act('Top-up','Yesterday · Apple Pay','+ 20.00','var(--mint)')}${act('Night drive · 60 min','Wednesday · balance','− 12.00','var(--ink)')}</div>
+        <button onclick="A.t('JD 20 added to your balance','var(--mint)')" style="display:flex;align-items:center;justify-content:center;width:100%;padding:14px 20px;border-radius:14px;border:1px solid var(--line);color:var(--ink);font-weight:500;font-size:13.5px">+ Add a card</button>
+      </section>`;
+    }
+
+    if(sc==='h2'){
+      const topics=[['◉','How monitoring works','On-device analysis · zero recordings · your consent'],['⌕','I left something in the car',''],['▭','Fare or payment issue',''],['⚑','Report a chauffeur','Including "the chauffeur spoke" disputes'],['✚','Safety centre','Trusted contacts · guardian mode · trip sharing']].map(([ic,t,sub])=>`<button onclick="A.t('Sent to your driver, silently','var(--ice)')" style="display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:12px 14px;border-radius:12px;font-size:13px;background:var(--card);border:1px solid var(--faint);margin-bottom:6px"><span style="width:20px;text-align:center;flex:none;color:var(--gold)">${ic}</span><span style="flex:1;color:var(--ink)">${t}${sub?`<span style="display:block;font-size:10.5px;color:var(--muted);margin-top:2px">${sub}</span>`:''}</span><span style="color:var(--muted)">›</span></button>`).join('');
+      return `<section style="min-height:844px;padding:64px 24px 92px;display:flex;flex-direction:column;animation:screenIn .4s ease">
+        <div style="${kick}">Help</div>
+        <h2 style="font-family:var(--serif);font-weight:500;font-size:33px;line-height:1.12;color:var(--ink-hi);margin-bottom:16px">How can we help — silently?</h2>
+        <div style="margin-bottom:6px"><input type="search" placeholder="Search help — fares, drivers, monitoring…" style="width:100%;background:var(--card);border:1px solid var(--faint);border-radius:12px;padding:13px 16px;font-size:13.5px;color:var(--ink)"></div>
+        <div style="margin:12px 0 15px">${topics}</div>
+        <button onclick="A.t('A human will reply in chat','var(--ice)')" style="${btn};margin-bottom:8px">Start a silent chat — 24/7</button>
+        <p style="font-size:10.5px;color:var(--muted);text-align:center;margin-bottom:12px">Humans reply in chat. We never call you — unless you ask us to.</p>
+        <button onclick="A.t('Cabin unmuted · support alerted','var(--alert)')" style="display:flex;align-items:center;justify-content:center;width:100%;padding:15px 20px;border-radius:14px;border:1px solid color-mix(in srgb,var(--alert) 50%,transparent);color:var(--alert);font-weight:500;font-size:13.5px">Emergency line — voice, when it matters</button>
+      </section>`;
+    }
+
+    if(sc==='s1'){
+      const rows=[['⌂','Saved places','Home · University · Gym','','var(--muted)'],['✧','Riders I book for','Mom · Sara — they get a live tracking link','2 ›','var(--muted)'],['🗓','Calendar','Suggest rides from my schedule','ON','var(--ice)'],['✚','Trusted contacts','Auto-share every trip with Mom','1 ADDED','var(--ice)']].map(([ic,t,sub,end,ec])=>`<button onclick="A.t('Sent to your driver, silently','var(--ice)')" style="display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:12px 14px;border-radius:12px;font-size:13px;background:var(--card);border:1px solid var(--faint);margin-bottom:6px"><span style="width:20px;text-align:center;flex:none;color:var(--gold)">${ic}</span><span style="flex:1;color:var(--ink)">${t}<span style="display:block;font-size:10.5px;color:var(--muted);margin-top:2px">${sub}</span></span><span style="font-family:var(--mono);font-size:10.5px;color:${ec}">${end}</span></button>`).join('');
+      return `<section style="min-height:844px;padding:64px 24px 92px;display:flex;flex-direction:column;animation:screenIn .4s ease">
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px"><div style="width:52px;height:52px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--gold) 22%,var(--card-2)),var(--card));border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:20px;color:var(--gold-hi)">A</div><div style="flex:1"><div style="font-size:18px;font-weight:600;color:var(--ink)">Ahmed</div><div style="font-size:12px;color:var(--muted);margin-top:2px">+962 79 ··· 340 · ahmed@…</div></div><span style="color:var(--muted)">›</span></div>
+        <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Appearance</div>
+        <button onclick="A.setTheme()" style="display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:12px 14px;border-radius:12px;font-size:13px;background:var(--card);border:1px solid var(--faint);margin-bottom:15px"><span style="width:20px;text-align:center;flex:none;color:var(--gold)">☾</span><span style="flex:1;color:var(--ink)">Night &amp; morning<span style="display:block;font-size:10.5px;color:var(--muted);margin-top:2px">Morning mode turns the whole app white — same gold</span></span><span style="font-family:var(--mono);font-size:10.5px;color:var(--ice)">${S.theme==='night'?'NIGHT':'MORNING'}</span></button>
+        <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Music &amp; payments</div>
+        <div style="margin-bottom:15px">
+          <button onclick="A.t('Sent to your driver, silently','var(--ice)')" style="display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:12px 14px;border-radius:12px;font-size:13px;background:var(--card);border:1px solid var(--faint);margin-bottom:6px"><span style="width:20px;text-align:center;flex:none;color:var(--gold)">♫</span><span style="flex:1;color:var(--ink)">Spotify<span style="display:block;font-size:10.5px;color:var(--muted);margin-top:2px">Playlists appear on every Extra Premium ride</span></span><span style="font-family:var(--mono);font-size:10.5px;color:var(--mint)">CONNECTED ✓</span></button>
+          <button onclick="A.go('s2')" style="display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:12px 14px;border-radius:12px;font-size:13px;background:var(--card);border:1px solid var(--faint)"><span style="width:20px;text-align:center;flex:none;color:var(--gold)">◈</span><span style="flex:1;color:var(--ink)">Wallet &amp; payment methods<span style="display:block;font-size:10.5px;color:var(--muted);margin-top:2px">Apple Pay default · Visa ··4821 · Cash</span></span><span style="font-family:var(--mono);font-size:10.5px;color:var(--muted)">JD 18.50 ›</span></button>
+        </div>
+        <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Riding &amp; safety</div>
+        <div style="margin-bottom:15px">${rows}</div>
+        <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Language</div>
+        <button onclick="A.setLang()" style="display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:12px 14px;border-radius:12px;font-size:13px;background:var(--card);border:1px solid var(--faint);margin-bottom:15px"><span style="width:20px;text-align:center;flex:none;color:var(--gold)">文</span><span style="flex:1;color:var(--ink)">Language<span style="display:block;font-size:10.5px;color:var(--muted);margin-top:2px">Modern Standard Arabic — never colloquial</span></span><span style="font-family:var(--mono);font-size:10.5px;color:var(--ice)">${S.lang==='en'?'EN → العربية':'العربية → EN'}</span></button>
+        <button onclick="A.go('r1')" style="display:flex;align-items:center;justify-content:center;width:100%;padding:14px 20px;border-radius:12px;border:1px solid color-mix(in srgb,var(--alert) 35%,transparent);color:var(--alert);font-weight:600;font-size:13.5px">Sign out</button>
+      </section>`;
+    }
+
+    if(sc==='d1'){
+      const docs=Object.keys(S.docs).map(n=>{const done=S.docs[n];return `<button onclick="A.toggleDoc('${n}')" style="${this.chip(done,{color:'var(--mint)',dashed:!done,pad:'10px 13px'})}">${(done?'✓ ':'+ ')+n}</button>`;}).join('');
+      const svc=Object.keys(S.svc).map(n=>`<button onclick="A.toggleSvc('${n}')" style="${this.chip(S.svc[n],{color:'var(--gold)'})}">${n}</button>`).join('');
+      return `<section style="${secTall}">
+        ${back('r1','← Back')}
+        <div style="${kick}">Drive for no.talk</div>
+        <h2 style="${h2}">The quietest job in Amman.</h2>
+        <p style="color:var(--muted);font-size:12.5px;line-height:1.55;margin-bottom:14px">Silence isn't a rule here — it's the product. Silent drivers earn a bonus on every quiet ride.</p>
+        <div style="margin-bottom:11px"><label style="${lbl}">Full name</label><input placeholder="As on your licence" style="${inp}"></div>
+        <div style="margin-bottom:11px"><label style="${lbl}">Car</label><input placeholder="Make · model · year — e.g. Lexus ES 2023" style="${inp}"></div>
+        <div style="margin-bottom:13px"><label style="${lbl}">Plate</label><input placeholder="22-XXXXX" style="${inp}"></div>
+        <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Documents</div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:13px">${docs}</div>
+        <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">I want to offer</div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:13px">${svc}</div>
+        ${(() => {
+          const e = S.enroll;
+          const micBase = 'width:52px;height:52px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px';
+          if (e.status === 'done') return `<div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--mint) 7%,transparent),var(--card));border:1px solid color-mix(in srgb,var(--mint) 35%,transparent);margin-bottom:13px"><div style="${micBase};border:1px solid var(--mint);color:var(--mint);background:radial-gradient(circle at center,color-mix(in srgb,var(--mint) 14%,transparent),transparent)">✓</div><div style="flex:1"><div style="font-size:13px;font-weight:600;margin-bottom:3px;color:var(--ink)">Voice print enrolled — quality 94%</div><div style="font-size:11px;color:var(--muted);line-height:1.5">Locked. Only support can re-enroll it — no quiet swaps. At every ride start we check the voice behind the wheel is <i>really you</i>.</div></div></div>`;
+          if (e.status === 'rec') return `<div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;background:linear-gradient(180deg,var(--card-2),var(--card));border:1px solid var(--gold);margin-bottom:13px"><div style="${micBase};border:1px solid var(--gold);color:var(--gold-hi);background:radial-gradient(circle at center,color-mix(in srgb,var(--gold) 22%,transparent),transparent);animation:glowPulse 1.1s ease-in-out infinite">◉</div><div style="flex:1"><div style="font-size:13px;font-weight:600;margin-bottom:5px;color:var(--ink)">Recording — ${e.sec}s / 20s</div><div style="height:4px;border-radius:99px;background:var(--faint);overflow:hidden;margin-bottom:6px"><div style="height:100%;width:${Math.min(100, (e.sec / 20) * 100)}%;border-radius:99px;background:var(--btn-grad);transition:width .3s"></div></div><div style="font-size:11px;color:var(--muted);line-height:1.5">Read aloud: <i style="color:var(--gold-hi)">"The quietest ride of your life starts with me saying nothing."</i></div></div></div>`;
+          return `<button onclick="A.startEnroll()" style="display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 16px;border-radius:16px;background:linear-gradient(180deg,var(--card-2),var(--card));border:1px solid var(--faint);margin-bottom:13px"><span style="${micBase};border:1px solid var(--gold);color:var(--gold-hi);background:radial-gradient(circle at center,color-mix(in srgb,var(--gold) 12%,transparent),transparent)">◉</span><span style="flex:1"><span style="display:block;font-size:13px;font-weight:600;margin-bottom:3px;color:var(--ink)">Record your voice print — tap the mic</span><span style="display:block;font-size:11px;color:var(--muted);line-height:1.5">20 seconds, once. This is how the detector knows <i>your</i> voice from the radio, the song, and the passenger — and how every ride start proves it's really you driving. It protects you too — your shield against false complaints.</span></span></button>`;
+        })()}
+        <div style="flex:1;min-height:8px"></div>
+        <button onclick="A.go('d2')" style="${btn}">Book my approval meeting</button>
+      </section>`;
+    }
+
+    if(sc==='d2'){
+      const days=[['6','Mon'],['7','Tue'],['8','Wed'],['9','Thu'],['12','Sun']].map(([d,n])=>`<button onclick="A.pick('day','${d}')" style="${this.calDayCard(sel('day',d))}"><span style="display:block;font-family:var(--mono);font-size:16px;color:var(--ink)">${d}</span><span style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:3px">${n}</span></button>`).join('');
+      const times=['10:00','12:30','16:00'].map(t=>`<button onclick="A.pick('time','${t}')" style="${this.calTimeCard(sel('time',t))}">${t}</button>`).join('');
+      const s=this.sw(S.tog.meeting);
+      return `<section style="${secTall}">
+        ${back('d1','← Application')}
+        <div style="${kick}">Almost there</div>
+        <h2 style="${h2}">Meet us before you drive.</h2>
+        <p style="color:var(--muted);font-size:12.5px;line-height:1.55;margin-bottom:16px">Every driver is interviewed in person or on video. We check the car, the documents — and the temperament.</p>
+        <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">July 2026</div>
+        <div style="display:flex;gap:7px;margin-bottom:12px">${days}</div>
+        <div style="display:flex;gap:7px;margin-bottom:13px">${times}</div>
+        <div style="display:flex;align-items:center;gap:12px;padding:13px 16px;border-radius:14px;background:var(--card);border:1px solid var(--faint);margin-bottom:13px"><span style="flex:1"><span style="display:block;font-size:13px;font-weight:600;margin-bottom:2px;color:var(--ink)">In person — Abdali office</span><span style="font-size:11px;color:var(--muted)">Switch off for a video meeting</span></span><button onclick="A.toggleSw('meeting')" style="${s.track}"><span style="${s.knob}"></span></button></div>
+        <div style="flex:1;min-height:8px"></div>
+        <button onclick="A.go('d3')" style="${btn}">Confirm — Tue 7 July, 12:30</button>
+        <p style="font-size:10.5px;color:var(--muted);text-align:center;margin-top:12px;line-height:1.6">You'll hear back within 24 hours of the meeting.<br>Approved drivers sign in and land straight on requests.</p>
+      </section>`;
+    }
+
+    if(sc==='d3'){
+      const stat=(v,l,c,bg,bd)=>`<div style="flex:1;text-align:center;padding:13px 8px;border-radius:10px;background:${bg};border:1px solid ${bd}"><div style="font-family:var(--mono);font-size:15px;color:${c}">${v}</div><div style="font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:3px">${l}</div></div>`;
+      return `<section style="${secTall}">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:15px"><span style="font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;font-weight:600;color:var(--mint);border:1px solid color-mix(in srgb,var(--mint) 40%,transparent);border-radius:999px;padding:6px 12px">Approved</span><span style="font-family:var(--mono);font-size:10px;color:var(--muted)">SILENCE 98.7% · STREAK 41</span><button onclick="A.go('d5')" style="margin-left:auto;display:flex;align-items:center;gap:7px;padding:8px 13px;border-radius:999px;border:1px solid var(--faint);color:var(--muted);font-size:11px">Payout <span style="font-family:var(--mono);color:var(--mint)">JD 128</span></button></div>
+        <div style="display:flex;gap:9px;margin-bottom:15px">${stat('JD 34.50','Today','var(--ink-hi)','color-mix(in srgb,var(--ink) 3%,transparent)','var(--faint)')}${stat('JD 12.00','Bonus · wk','var(--mint)','color-mix(in srgb,var(--mint) 6%,transparent)','color-mix(in srgb,var(--mint) 24%,transparent)')}${stat('9','Rides','var(--ink-hi)','color-mix(in srgb,var(--ink) 3%,transparent)','var(--faint)')}</div>
+        <div style="background:linear-gradient(180deg,var(--card-2),var(--card));border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:12px">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><span style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);font-weight:600">Silent ride · Premium</span><span style="font-family:var(--mono);font-size:9.5px;color:var(--muted);letter-spacing:.08em">NT-1042</span><span style="margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:4px 10px">0:14</span></div>
+          <div style="font-size:14px;line-height:1.55;margin-bottom:8px;color:var(--ink)">Abdoun Circle → The Boulevard, Abdali<br><span style="color:var(--muted);font-size:11.5px">Customer is <b style="color:var(--ice);font-weight:500">1.1 km · ≈ 4 min</b> from you · meet at <b style="color:var(--ink);font-weight:500">Abdoun Circle — Gate 2</b> · playlist ready</span></div>
+          <div style="display:flex;gap:14px;font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:14px;flex-wrap:wrap"><span>FARE <b style="color:var(--mint);font-weight:500">JD 5.95</b></span><span>YOU KEEP <b style="color:var(--mint);font-weight:500">JD 4.45</b></span><span>BONUS <b style="color:var(--mint);font-weight:500">+ JD 0.60</b></span></div>
+          <div style="display:flex;gap:9px"><button onclick="A.act('d4','Ride accepted — heading to pickup','var(--mint)')" style="flex:1.6;display:flex;align-items:center;justify-content:center;padding:13px;border-radius:14px;background:var(--btn-grad);color:#241806;font-weight:600;font-size:14px;box-shadow:0 8px 24px var(--gold-glow),inset 0 1px 0 rgba(255,255,255,.6)">Accept</button><button onclick="A.t('Acknowledged','var(--ice)')" style="flex:1;display:flex;align-items:center;justify-content:center;padding:13px;border-radius:14px;border:1px solid var(--line);color:var(--ink);font-weight:500;font-size:14px">Pass</button></div>
+        </div>
+        <p style="font-size:10.5px;color:var(--muted);text-align:center;margin-bottom:8px">3 passes a day, no penalty. Silence score decides who sees premium requests first.</p>
+        <div style="flex:1;min-height:8px"></div>
+        <div style="background:linear-gradient(180deg,var(--card-2),var(--card));border:1px solid color-mix(in srgb,var(--mint) 25%,transparent);border-radius:16px;padding:16px 18px"><div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--mint);margin-bottom:8px">Your monitor, this week</div><div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0"><span style="color:var(--muted)">Speech events</span><span style="font-family:var(--mono);color:var(--ink)">1 — "ask to speak", allowed</span></div><div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0"><span style="color:var(--muted)">Violations</span><span style="font-family:var(--mono);color:var(--mint)">0</span></div></div>
+      </section>`;
+    }
+
+    if(sc==='d4'){
+      const cancel=['Rider no-show','Wrong pickup','Safety concern','Car issue'].map(l=>`<button onclick="A.pickCancel('${l}')" style="${this.chip(S.cancel===l,{color:'var(--alert)',pad:'9px 13px'})}">${l}</button>`).join('');
+      return `<section style="${secTall}">
+        <div style="display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--muted);margin-bottom:14px"><span style="color:var(--ink)">Rider A.</span><span style="flex:1;height:1px;background:linear-gradient(90deg,var(--line),color-mix(in srgb,var(--mint) 40%,transparent))"></span><span style="font-family:var(--mono);font-size:10px;color:var(--mint)">NT-1042 · ON RIDE · SILENT</span><span style="flex:1;height:1px;background:linear-gradient(90deg,color-mix(in srgb,var(--mint) 40%,transparent),var(--line))"></span><span style="color:var(--ink)">Abdali</span></div>
+        <div style="text-align:center;padding:18px 16px;margin-bottom:12px;border-radius:16px;background:linear-gradient(180deg,var(--card-2),var(--card));border:1px solid var(--faint)"><div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--mint);margin-bottom:6px">Acoustic shield active</div><div style="font-size:12px;color:var(--muted);line-height:1.6">Processed on this phone only — nothing recorded, nothing uploaded. It defends you against false complaints, too.<br>Answering the rider is always fine — <b style="color:var(--alert)">speaking first fires the alarm.</b><br>Stay quiet — the bonus is yours: <b style="color:var(--mint);font-family:var(--mono)">+ JD 0.60</b></div></div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:13px"><div style="display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:12px;background:var(--card);border:1px solid var(--faint);font-size:12px"><span style="width:7px;height:7px;flex:none;border-radius:50%;background:var(--mint);box-shadow:0 0 8px color-mix(in srgb,var(--mint) 60%,transparent)"></span>Voice check passed — it's really you<span style="margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--mint)">PRINT MATCH 0.97</span></div><div style="display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:12px;background:var(--card);border:1px solid var(--faint);font-size:12px"><span style="width:7px;height:7px;flex:none;border-radius:50%;background:var(--ice)"></span>Rider spoke — you may answer<span style="margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--ice)">REPLY WINDOW 30S</span></div><div style="display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:12px;background:var(--card);border:1px solid var(--faint);font-size:12px"><span style="width:7px;height:7px;flex:none;border-radius:50%;background:var(--ice)"></span>Rider asks: ❄ Cooler<button onclick="A.t('Acknowledged','var(--ice)')" style="margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--ice);letter-spacing:.08em">ACKNOWLEDGE ✓</button></div><div style="display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:12px;background:var(--card);border:1px solid var(--faint);font-size:12px"><span style="width:7px;height:7px;flex:none;border-radius:50%;background:var(--spotify);box-shadow:0 0 8px color-mix(in srgb,var(--spotify) 50%,transparent)"></span>Playing rider's "Midnight in Amman"<span style="margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--muted)">VIA SPOTIFY</span></div></div>
+        <button onclick="A.t('Request sent — rider must allow it','var(--gold)')" style="display:flex;align-items:center;justify-content:center;width:100%;padding:14px 20px;border-radius:14px;border:1px solid var(--line);color:var(--ink);font-weight:500;font-size:13.5px;margin-bottom:14px">Ask to speak — rider must allow it</button>
+        <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--alert);margin-bottom:8px">Cancel this ride — drivers only</div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px">${cancel}</div>
+        <button onclick="A.act('d3','Ride cancelled · reason logged','var(--alert)')" style="display:flex;align-items:center;justify-content:center;width:100%;padding:14px 20px;border-radius:14px;border:1px solid color-mix(in srgb,var(--alert) 50%,transparent);color:var(--alert);font-weight:500;font-size:13.5px;margin-bottom:8px">Cancel ride</button>
+        <p style="font-size:10.5px;color:var(--muted);text-align:center">Riders can't cancel after you accept. Reasons are reviewed — no-shows never count against you.</p>
+        <div style="flex:1;min-height:8px"></div>
+        <button onclick="A.act('d5','Ride complete · JD 5.95 collected','var(--mint)')" style="display:flex;align-items:center;justify-content:center;width:100%;padding:16px 20px;border-radius:14px;background:linear-gradient(135deg,#8FF0C6,var(--mint) 55%,#35C288);color:#06251A;font-weight:600;font-size:14.5px;letter-spacing:.03em;box-shadow:0 10px 30px color-mix(in srgb,var(--mint) 28%,transparent)">Complete ride — JD 5.95 secured</button>
+      </section>`;
+    }
+
+    if(sc==='d5'){
+      const led=(t,sub,v,c)=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 2px;font-size:12.5px;border-bottom:1px dashed var(--faint)"><span style="flex:1"><span style="color:var(--ink)">${t}</span><span style="display:block;font-size:10px;color:var(--muted);margin-top:2px">${sub}</span></span><span style="font-family:var(--mono);color:${c}">${v}</span></div>`;
+      return `<section style="${secTall}">
+        ${back('d3','← Requests')}
+        <div style="display:flex;align-items:center;gap:12px;padding:13px 16px;border-radius:14px;background:var(--card);border:1px solid var(--faint);margin-bottom:13px">
+          <span style="flex:1"><span style="display:block;font-size:13px;font-weight:600;color:var(--ink);margin-bottom:2px">Rate Ahmed — your last rider</span><span style="font-size:10.5px;color:var(--muted)">Ratings go both ways. Silent riders shine.</span></span>
+          <button onclick="A.t('Rider rated ★★★★★ — thank you','var(--gold)')" style="color:var(--gold);letter-spacing:3px;font-size:15px">★★★★★</button>
+        </div>
+        <div style="text-align:center;padding:22px 16px;margin-bottom:14px;border-radius:16px;background:linear-gradient(180deg,var(--card-2),var(--card));border:1px solid var(--faint)"><div style="font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Available to pay out</div><div style="font-family:var(--mono);font-weight:500;font-size:36px;line-height:1;color:var(--ink-hi);font-variant-numeric:tabular-nums"><span style="font-size:18px;color:var(--muted)">JD</span> 128.40</div></div>
+        <button onclick="A.t('Payout requested — arrives instantly','var(--mint)')" style="display:flex;align-items:center;justify-content:center;width:100%;padding:16px 20px;border-radius:14px;background:linear-gradient(135deg,#8FF0C6,var(--mint) 55%,#35C288);color:#06251A;font-weight:600;font-size:14.5px;letter-spacing:.03em;box-shadow:0 10px 30px color-mix(in srgb,var(--mint) 28%,transparent);margin-bottom:8px">Request payout — CliQ</button>
+        <p style="font-size:10.5px;color:var(--muted);text-align:center;margin-bottom:15px">Daily to your CliQ alias — free. Instant transfer, JD 0.50.</p>
+        <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">This week</div>
+        <div style="margin-bottom:12px">${led('Silent ride · Abdali','Tonight · Apple Pay rider','+ 4.45','var(--mint)')}${led('Silence bonus','42-ride streak','+ 0.60','var(--mint)')}${led('Cash ride commission','You collected JD 6.40 cash','− 1.60','var(--ink)')}${led('Weekly silence bonus','Top 10% quietest drivers','+ 12.00','var(--mint)')}</div>
+        <div style="background:linear-gradient(180deg,var(--card-2),var(--card));border:1px solid var(--faint);border-radius:16px;padding:16px 18px"><div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0"><span style="color:var(--muted)">Cash collected this week</span><span style="font-family:var(--mono);color:var(--ink)">JD 34.00</span></div><div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0"><span style="color:var(--muted)">Commission auto-deducted</span><span style="font-family:var(--mono);color:var(--ink)">from payouts</span></div></div>
+        <div style="flex:1;min-height:8px"></div>
+        <p style="font-size:10.5px;color:var(--muted);text-align:center">Payouts, cash and card — one ledger, no surprises.</p>
+      </section>`;
+    }
+    if(sc==='o1'){
+      const tile=(v,l,c,bd)=>`<div style="flex:1;min-width:0;text-align:center;padding:15px 8px;border-radius:12px;background:color-mix(in srgb,${c} 6%,transparent);border:1px solid ${bd}"><div style="font-family:var(--mono);font-size:17px;color:${c}">${v}</div><div style="font-size:8.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);margin-top:4px">${l}</div></div>`;
+      const pill=(s,c)=>`<span style="font-family:var(--mono);font-size:8px;letter-spacing:.1em;color:${c};border:1px solid color-mix(in srgb,${c} 35%,transparent);border-radius:999px;padding:3px 8px;white-space:nowrap">${s}</span>`;
+      const rows=[
+        ['NT-1046','Abdoun → Abdali','Ahmed · Omar','IN PROGRESS','var(--mint)','—'],
+        ['NT-1045','Rainbow St → open ride','Sara · Zaid','OFFERING','var(--ice)','—'],
+        ['NT-1044','Sweifieh → Airport','Lina · Omar','COMPLETED','var(--muted)','JD 11.20'],
+        ['NT-1043','Khalda → Boulevard','Rami · Huda','COMPLETED','var(--muted)','JD 6.40'],
+        ['NT-1042','University → Home','Sara · Zaid','CANCELLED','var(--alert)','—'],
+      ].map(([code,route,who,st,c,tot])=>`<div style="display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px dashed var(--faint)"><span style="font-family:var(--mono);font-size:11px;color:var(--gold-hi);min-width:60px">${code}</span><span style="flex:1;min-width:0"><span style="display:block;font-size:12px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${route}</span><span style="font-size:9.5px;color:var(--muted)">${who}</span></span>${pill(st,c)}<span style="font-family:var(--mono);font-size:10px;color:var(--muted);min-width:50px;text-align:right">${tot}</span></div>`).join('');
+      return `<section style="${secTall}">
+        <div style="${kick}">Ops · Control room</div>
+        <h2 style="font-family:var(--serif);font-weight:500;font-size:30px;line-height:1.12;color:var(--ink-hi);margin-bottom:14px">Every ride, one glance.</h2>
+        <div style="display:flex;gap:8px;margin-bottom:8px">${tile('128','Total rides','var(--ink-hi)','var(--faint)')}${tile('3','Active now','var(--ice)','color-mix(in srgb,var(--ice) 28%,transparent)')}</div>
+        <div style="display:flex;gap:8px;margin-bottom:15px">${tile('92%','Perfectly silent','var(--mint)','color-mix(in srgb,var(--mint) 28%,transparent)')}${tile('JD 1,204','Revenue','var(--gold-hi)','var(--line)')}</div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)">Live &amp; recent</span><span style="flex:1;height:1px;background:var(--faint)"></span><span style="font-family:var(--mono);font-size:9px;color:var(--muted)">18 ONLINE DRIVERS</span></div>
+        ${rows}
+        <p style="font-size:10.5px;color:var(--muted);text-align:center;margin-top:12px;line-height:1.6">One ID everywhere — the rider, the driver and support all quote the same NT number.</p>
+        <div style="flex:1;min-height:8px"></div>
+        <p style="font-size:10px;color:var(--muted);text-align:center;line-height:1.6">Live app: this view is the admin-only <span style="font-family:var(--mono)">ops_dashboard()</span> — counts, revenue, silence rate, and every ride by its ID.</p>
+      </section>`;
+    }
+    return '';
+  },
+
+  render(){
+    const S=this.state, sc=S.screen;
+    const tabScreens=['r2','h1','s2','h2','s1'];
+    const railData=[
+      {title:'Rider · Silent ride',items:[['r1','01','Sign in · Sign up'],['r2','02','Home'],['r3','03','Map & route'],['r4','04','Prices & music'],['r5','05','Finding your driver'],['r6','06','The silent ride'],['r7','07','Receipt & report']]},
+      {title:'Other modes',items:[['r8','08','Night drive'],['r9','09','Your car, our driver']]},
+      {title:'Account',items:[['h1','10','History'],['s2','11','Wallet'],['h2','12','Help'],['s1','13','Settings']]},
+      {title:'Driver side',items:[['d1','14','Apply to drive'],['d2','15','Approval meeting'],['d3','16','Requests'],['d4','17','On ride · cancel'],['d5','18','Earnings & payout']]},
+      {title:'Ops',items:[['o1','19','Dashboard']]}
+    ];
+    const rail=railData.map(g=>`<div style="display:flex;flex-direction:column;gap:2px"><div style="font-size:9.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:7px">${g.title}</div>${g.items.map(([id,n,label])=>`<button onclick="A.go('${id}')" style="${this.railItem(sc===id)}"><span style="font-family:var(--mono);font-size:10px;opacity:.55;min-width:18px">${n}</span>${label}</button>`).join('')}</div>`).join('');
+    const railHTML=`<nav class="nt-rail" style="position:sticky;top:38px;width:250px;flex:none;display:flex;flex-direction:column;gap:22px"><div><div style="font-family:var(--serif);font-size:27px;line-height:1;background:var(--word-grad);-webkit-background-clip:text;background-clip:text;color:transparent">no<span style="color:var(--gold)">.</span>talk</div><div style="color:var(--muted);font-size:12px;letter-spacing:.02em;margin-top:8px">The driver never says a word.</div></div>${rail}<p style="color:var(--muted);font-size:11.5px;line-height:1.65;border-top:1px solid var(--faint);padding-top:15px">On-device acoustic analysis — <span style="color:var(--gold)">events</span> only, never recordings. Cancelling belongs to the <span style="color:var(--gold)">chauffeur</span>. And the rider may speak <span style="color:var(--gold)">first</span> — the chauffeur may answer; if he starts, the alarm.</p></nav>`;
+
+    const tabDefs=[['r2','⌂','Home'],['h1','◷','History'],['s2','◈','Wallet'],['h2','?','Help'],['s1','⚙','Settings']];
+    const tabs=tabDefs.map(([id,g,label])=>`<button onclick="A.go('${id}')" style="${this.tab(sc===id)}"><span style="font-size:17px;line-height:1">${g}</span>${label}</button>`).join('');
+    const tabBar=tabScreens.includes(sc)?`<div style="position:absolute;bottom:0;left:0;right:0;z-index:40;display:flex;justify-content:space-around;align-items:flex-end;padding:12px 18px 26px;background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--bg) 96%,transparent) 36%);backdrop-filter:blur(14px)">${tabs}</div>`:'';
+
+    const toast=S.toast?`<div style="position:absolute;bottom:46px;left:18px;right:18px;z-index:70;display:flex;align-items:center;gap:11px;padding:13px 16px;border-radius:14px;background:color-mix(in srgb,var(--card-2) 94%,#000);border:1px solid var(--line);box-shadow:0 16px 40px rgba(0,0,0,.5);animation:toastIn .3s ease"><span style="width:8px;height:8px;border-radius:50%;flex:none;background:${S.toastColor};box-shadow:0 0 10px ${S.toastColor}"></span><span style="font-size:12.5px;color:var(--ink);letter-spacing:.01em">${S.toast}</span></div>`:'';
+
+    const phone=`<div class="nt-phone" style="position:relative;width:390px;height:844px;flex:none;border-radius:56px;background:var(--device);border:1px solid var(--device-edge);box-shadow:0 0 0 10px color-mix(in srgb,var(--device) 82%,#000),0 0 0 11px rgba(255,255,255,.05),0 50px 100px rgba(0,0,0,.55),0 10px 34px var(--gold-glow)"><div style="position:absolute;inset:11px;border-radius:46px;overflow:hidden;background:var(--bg)">
+      <div style="position:absolute;top:0;left:0;right:0;height:54px;z-index:50;display:flex;justify-content:space-between;align-items:center;padding:19px 34px 0;font-family:var(--mono);font-size:13px;color:var(--ink);pointer-events:none;letter-spacing:.02em"><span>${S.theme==='night'?'21:47':'09:41'}</span><span style="display:flex;gap:8px;align-items:center;font-size:11px">●●●○<span>5G</span><span style="letter-spacing:-1px">▮▮▮▯</span></span></div>
+      <div data-scroll dir="${S.lang==='ar'?'rtl':'ltr'}" style="position:absolute;inset:0;overflow-y:auto">${this.screen()}</div>
+      ${tabBar}
+      <div style="position:absolute;top:14px;left:50%;transform:translateX(-50%);width:122px;height:34px;border-radius:20px;background:#000;z-index:60;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)"></div>
+      <div style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:99px;background:var(--ink);opacity:.26;z-index:55;pointer-events:none"></div>
+      ${toast}
+    </div></div>`;
+
+    const heroDefs=[['a','A','Breathing wave'],['b','B','Silence orb'],['c','C','Still minimal']];
+    const heroOpts=heroDefs.map(([d,tag,name])=>`<button onclick="A.setHero('${d}')" style="${this.heroBtn(S.heroDir===d)}"><b style="font-weight:600">${tag}</b>${name}</button>`).join('');
+    const controls=`<div class="nt-controls" style="position:sticky;top:38px;width:210px;flex:none;display:flex;flex-direction:column;gap:16px"><div style="border:1px solid var(--faint);border-radius:16px;padding:16px;background:linear-gradient(180deg,var(--card-2),var(--card))"><div style="font-size:9.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:11px">Appearance</div><button onclick="A.setTheme()" style="display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);color:var(--gold-hi);font-size:13px;font-weight:500;margin-bottom:8px"><span style="font-size:15px">${S.theme==='night'?'☀':'☾'}</span>${S.theme==='night'?'Morning mode':'Night mode'}</button><button onclick="A.setLang()" style="display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);color:var(--gold-hi);font-size:13px;font-weight:500"><span style="font-size:13px;font-family:var(--mono)">${S.lang==='en'?'ع':'EN'}</span>${S.lang==='en'?'العربية — فصحى':'English'}</button></div><div style="border:1px solid var(--faint);border-radius:16px;padding:16px;background:linear-gradient(180deg,var(--card-2),var(--card))"><div style="font-size:9.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:5px">Hero direction</div><div style="font-size:10.5px;color:var(--muted);line-height:1.5;margin-bottom:11px">Silent-ride signature — screen 06</div><div style="display:flex;flex-direction:column;gap:7px">${heroOpts}</div></div><p style="font-size:11px;color:var(--muted);line-height:1.65;padding:0 4px">Tap through the phone — every button works. Jump anywhere from the rail.</p></div>`;
+
+    document.getElementById('app').innerHTML=`<div style="min-height:100vh;background:var(--app-bg);font-family:var(--sans);color:var(--ink);display:flex;gap:38px;justify-content:center;align-items:flex-start;padding:38px 26px 80px;flex-wrap:wrap;${this.themeVars()}">${railHTML}${phone}${controls}</div>`;
+  },
+  mount(){ this.render(); }
+};
+A.mount();
+</script>

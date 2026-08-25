@@ -1,0 +1,12 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "moduleResolution": "bundler",
+    "paths": { "@engine/*": ["../engine/src/*"] }
+  },
+  "include": ["src/**/*", "App.tsx", "index.ts"]
+}

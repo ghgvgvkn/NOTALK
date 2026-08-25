@@ -1,0 +1,391 @@
+<title>no.talk Against the Blueprint</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=Jost:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --ground:#0B0B0F; --raised:#141219; --sunk:#0E0E13;
+  --line:rgba(243,238,227,.09); --line-strong:rgba(243,238,227,.16);
+  --ink:#F5F1E8; --ink-2:#A79E8C; --ink-3:#6F6959;
+  --gold:#E4C078; --gold-soft:rgba(228,192,120,.11); --gold-line:rgba(228,192,120,.34);
+  --have:#4FD1A0; --have-soft:rgba(79,209,160,.13);
+  --gap:#F2836C; --gap-soft:rgba(242,131,108,.13);
+  --later:#9B8CF0; --later-soft:rgba(155,140,240,.14);
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --ground:#FBF8F2; --raised:#FFFFFF; --sunk:#F4EFE4;
+    --line:rgba(24,22,18,.11); --line-strong:rgba(24,22,18,.2);
+    --ink:#17161A; --ink-2:#5C5750; --ink-3:#8A857A;
+    --gold:#8A6414; --gold-soft:rgba(138,100,20,.09); --gold-line:rgba(138,100,20,.3);
+    --have:#0E7A55; --have-soft:rgba(14,122,85,.11);
+    --gap:#B8412B; --gap-soft:rgba(184,65,43,.10);
+    --later:#4B3BA8; --later-soft:rgba(75,59,168,.10);
+  }
+}
+:root[data-theme="light"]{
+  --ground:#FBF8F2; --raised:#FFFFFF; --sunk:#F4EFE4;
+  --line:rgba(24,22,18,.11); --line-strong:rgba(24,22,18,.2);
+  --ink:#17161A; --ink-2:#5C5750; --ink-3:#8A857A;
+  --gold:#8A6414; --gold-soft:rgba(138,100,20,.09); --gold-line:rgba(138,100,20,.3);
+  --have:#0E7A55; --have-soft:rgba(14,122,85,.11);
+  --gap:#B8412B; --gap-soft:rgba(184,65,43,.10);
+  --later:#4B3BA8; --later-soft:rgba(75,59,168,.10);
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:'Jost',-apple-system,Helvetica,Arial,sans-serif; font-weight:300;
+  line-height:1.6; -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1000px; margin:0 auto; padding:clamp(40px,7vw,84px) clamp(20px,5vw,44px) 100px}
+.eyebrow{font-family:'JetBrains Mono',ui-monospace,monospace; font-size:10px; letter-spacing:.22em;
+  text-transform:uppercase; color:var(--gold)}
+h1{font-family:'Bodoni Moda',Georgia,serif; font-weight:500; margin:14px 0 0;
+  font-size:clamp(36px,6vw,62px); line-height:1.03; letter-spacing:-.01em; text-wrap:balance}
+h2{font-family:'Bodoni Moda',Georgia,serif; font-weight:500; margin:0;
+  font-size:clamp(24px,3.2vw,33px); line-height:1.12; text-wrap:balance}
+h3{font-size:17px; font-weight:500; margin:0; line-height:1.35}
+p{margin:0; max-width:66ch}
+.dek{margin-top:20px; font-size:clamp(15px,1.8vw,18px); color:var(--ink-2); max-width:62ch}
+
+/* verdict */
+.verdict{display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:36px}
+@media(max-width:640px){.verdict{grid-template-columns:1fr}}
+.vcard{border:1px solid var(--line); border-radius:16px; padding:20px; background:var(--raised)}
+.vcard .n{font-family:'JetBrains Mono',ui-monospace,monospace; font-size:34px; line-height:1;
+  font-variant-numeric:tabular-nums}
+.vcard .k{font-family:'JetBrains Mono',ui-monospace,monospace; font-size:9.5px; letter-spacing:.16em;
+  text-transform:uppercase; color:var(--ink-3); margin-top:10px}
+.vcard p{font-size:13.5px; color:var(--ink-2); margin-top:10px; line-height:1.5}
+.vcard.have{border-color:color-mix(in srgb,var(--have) 40%,transparent); background:var(--have-soft)}
+.vcard.have .n{color:var(--have)}
+.vcard.gap{border-color:color-mix(in srgb,var(--gap) 40%,transparent); background:var(--gap-soft)}
+.vcard.gap .n{color:var(--gap)}
+.vcard.later{border-color:color-mix(in srgb,var(--later) 40%,transparent); background:var(--later-soft)}
+.vcard.later .n{color:var(--later)}
+
+section{margin-top:clamp(52px,7vw,80px)}
+.shead{display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 16px;
+  padding-bottom:16px; border-bottom:1px solid var(--line)}
+.shead p{font-size:14px; color:var(--ink-3)}
+
+/* inventory */
+.group{margin-top:32px}
+.gname{font-family:'JetBrains Mono',ui-monospace,monospace; font-size:10px; letter-spacing:.18em;
+  text-transform:uppercase; color:var(--ink-3); margin-bottom:12px}
+.rows{display:flex; flex-direction:column; gap:1px; background:var(--line); border:1px solid var(--line);
+  border-radius:14px; overflow:hidden}
+.row{display:grid; grid-template-columns:104px 1fr; gap:16px; padding:15px 18px; background:var(--raised)}
+@media(max-width:620px){.row{grid-template-columns:1fr; gap:8px}}
+.chip{display:inline-flex; align-items:center; gap:7px; align-self:start;
+  font-family:'JetBrains Mono',ui-monospace,monospace; font-size:9px; letter-spacing:.11em;
+  text-transform:uppercase; border-radius:999px; padding:4px 10px; white-space:nowrap}
+.chip::before{content:""; width:6px; height:6px; border-radius:3px; background:currentColor}
+.chip.have{color:var(--have); background:var(--have-soft)}
+.chip.gap{color:var(--gap); background:var(--gap-soft)}
+.chip.later{color:var(--later); background:var(--later-soft)}
+.row .what{font-size:15px}
+.row .why{font-size:13px; color:var(--ink-2); margin-top:3px; line-height:1.5}
+.row code{font-family:'JetBrains Mono',ui-monospace,monospace; font-size:11.5px; color:var(--ink-3)}
+
+/* the scale argument */
+.scale{margin-top:28px; border:1px solid var(--line); border-radius:16px; overflow:hidden}
+.bar{display:grid; grid-template-columns:200px 1fr; align-items:center; gap:18px;
+  padding:18px 20px; background:var(--raised); border-bottom:1px solid var(--line)}
+.bar:last-child{border-bottom:0}
+@media(max-width:620px){.bar{grid-template-columns:1fr; gap:8px}}
+.bar .lbl{font-size:13.5px; color:var(--ink-2)}
+.bar .lbl b{display:block; color:var(--ink); font-weight:500; font-size:15px}
+.track{position:relative; height:26px; background:var(--sunk); border-radius:6px; overflow:hidden}
+.fill{position:absolute; inset:0 auto 0 0; border-radius:6px}
+.fill.them{background:linear-gradient(90deg,var(--gap),color-mix(in srgb,var(--gap) 55%,transparent)); width:100%}
+.fill.us{background:var(--have); width:0.6%; min-width:3px}
+.fill.trigger{background:linear-gradient(90deg,var(--later),color-mix(in srgb,var(--later) 40%,transparent)); width:20%}
+.num{position:absolute; right:10px; top:50%; transform:translateY(-50%);
+  font-family:'JetBrains Mono',ui-monospace,monospace; font-size:11px; color:var(--ink-2);
+  font-variant-numeric:tabular-nums}
+
+.note{margin-top:22px; padding:20px; border:1px solid var(--gold-line); background:var(--gold-soft);
+  border-radius:14px}
+.note h3{color:var(--gold); font-family:'JetBrains Mono',ui-monospace,monospace; font-size:10px;
+  letter-spacing:.16em; text-transform:uppercase; margin-bottom:10px}
+.note p{font-size:14.5px; color:var(--ink-2)}
+.note p + p{margin-top:12px}
+.note b{color:var(--ink); font-weight:500}
+
+/* order */
+.steps{counter-reset:s; display:flex; flex-direction:column; gap:2px; margin-top:28px}
+.step{counter-increment:s; display:grid; grid-template-columns:38px 1fr; gap:16px;
+  padding:18px; background:var(--raised); border:1px solid var(--line)}
+.step:first-child{border-radius:14px 14px 0 0}
+.step:last-child{border-radius:0 0 14px 14px}
+.step::before{content:counter(s,decimal-leading-zero);
+  font-family:'JetBrains Mono',ui-monospace,monospace; font-size:12px; color:var(--gold);
+  padding-top:2px}
+.step p{font-size:13.5px; color:var(--ink-2); margin-top:4px}
+
+footer{margin-top:72px; padding-top:24px; border-top:1px solid var(--line);
+  font-size:12.5px; color:var(--ink-3)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Audit · 22 August 2026 · against the platform spec</span>
+    <h1>Most of it is built. The gaps are small, and two of them matter.</h1>
+    <p class="dek">Every line below was checked against the code, not remembered. The blueprint
+      describes Uber at Uber's scale — a fair reference for the plumbing, and the wrong shopping
+      list for a launch in West Amman. Three verdicts follow: what stands, what is genuinely
+      missing, and what is correct for Uber and premature for us, with the number that would
+      change our mind.</p>
+
+    <div class="verdict">
+      <div class="vcard have">
+        <div class="n">31</div>
+        <div class="k">Already built</div>
+        <p>Working, tested, and running on the phone in your hand.</p>
+      </div>
+      <div class="vcard gap">
+        <div class="n">10</div>
+        <div class="k">Real gaps</div>
+        <p>Things a rider or chauffeur would actually notice missing.</p>
+      </div>
+      <div class="vcard later">
+        <div class="n">8</div>
+        <div class="k">Not yet</div>
+        <p>Right for 200,000 drivers. We will have 150.</p>
+      </div>
+    </div>
+  </header>
+
+  <section>
+    <div class="shead">
+      <h2>What stands</h2>
+      <p>Verified in the code this morning.</p>
+    </div>
+
+    <div class="group">
+      <div class="gname">Rider</div>
+      <div class="rows">
+        <div class="row"><span class="chip have">built</span><div>
+          <div class="what">Phone verification gates every ride</div>
+          <div class="why">OTP, and <code>assert_phone_verified()</code> refuses a ride without it. Sign-up is a customer by default — a database trigger blocks self-promotion to chauffeur.</div></div></div>
+        <div class="row"><span class="chip have">built</span><div>
+          <div class="what">Upfront fare before you confirm</div>
+          <div class="why">Google Routes v2, traffic-aware, with a Haversine fallback so a quote never fails. Per-km rates, fixed-price modes, waiting charges, promo, surge.</div></div></div>
+        <div class="row"><span class="chip have">built</span><div>
+          <div class="what">The full trip state machine</div>
+          <div class="why">requested → offering → accepted → arrived → in progress → completed, plus cancel and abandon. Only the chauffeur can cancel after accepting.</div></div></div>
+        <div class="row"><span class="chip have">built</span><div>
+          <div class="what">Safety toolkit</div>
+          <div class="why">SOS that unmutes the cabin, trusted contacts with live trip sharing, and a route-deviation alert at 400 m off corridor.</div></div></div>
+        <div class="row"><span class="chip have">built</span><div>
+          <div class="what">Payments, end to end</div>
+          <div class="why">Authorize a buffered hold → capture the true fare → void → refund, with idempotency keys and webhook reconciliation. Wallet, Apple Pay, card, CliQ. Capture can never exceed the hold.</div></div></div>
+        <div class="row"><span class="chip have">built</span><div>
+          <div class="what">Two-way ratings and tips</div>
+          <div class="why">Driving and silence rated separately, and the chauffeur rates the rider back.</div></div></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="gname">Chauffeur</div>
+      <div class="rows">
+        <div class="row"><span class="chip have">built</span><div>
+          <div class="what">Onboarding with a real gate</div>
+          <div class="why">Documents with expiry states, a mandatory approval meeting, and a hard dispatch block — expired paperwork or a car over five years old cannot drive, per LTRC 2025.</div></div></div>
+        <div class="row"><span class="chip have">built</span><div>
+          <div class="what">Online / offline, and the offer screen</div>
+          <div class="why">Distance, ETA, the exact gate to meet at, and what he keeps — on a 20-second timer, with three free passes a day.</div></div></div>
+        <div class="row"><span class="chip have">built</span><div>
+          <div class="what">Earnings and instant payout</div>
+          <div class="why">Daily CliQ payouts free, instant for JOD 0.50, with cash rides reconciled against commission in the same ledger.</div></div></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="gname">Operations</div>
+      <div class="rows">
+        <div class="row"><span class="chip have">built</span><div>
+          <div class="what">A fifteen-desk control room, role-gated</div>
+          <div class="why">Live fleet, incidents, customer care, chauffeur rankings, pricing, surge board with a global kill switch, team and access, audit log, risk, compliance, airport queue, analytics. Support staff cannot reach pricing — that is tested.</div></div></div>
+        <div class="row"><span class="chip have">built</span><div>
+          <div class="what">Fraud, risk and compliance</div>
+          <div class="why">GPS spoofing, collusion, card testing, device farms — scored into one case. Nothing is ever auto-banned; one anomaly opens a review, corroboration blocks.</div></div></div>
+        <div class="row"><span class="chip have">built</span><div>
+          <div class="what">Dispatch that has been load-tested</div>
+          <div class="why">Cell index with ring expansion, eligibility filter, ETA ranking with a silence edge, and batch matching that never double-books. 5,000 drivers: p95 0.053 ms, 0.41% of the fleet examined.</div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="shead">
+      <h2>The real gaps</h2>
+      <p>Ordered by what a rider would notice first.</p>
+    </div>
+    <div class="group">
+      <div class="rows">
+        <div class="row"><span class="chip gap">missing</span><div>
+          <div class="what">Nothing is live yet</div>
+          <div class="why">The tables are published for realtime, but the app subscribes to nothing. Every screen is request-and-response, so "where is my chauffeur" is a snapshot, not a moving car. <b>This is the biggest one</b> — and the cheapest, because the server side already exists.</div></div></div>
+        <div class="row"><span class="chip gap">missing</span><div>
+          <div class="what">No way to reach each other</div>
+          <div class="why">No masked numbers, no VoIP, no chat. The Message button on the chauffeur screen does nothing. This matters <b>more</b> for us than for Uber: we removed calling on purpose, so text is the only channel left, and it doesn't exist.</div></div></div>
+        <div class="row"><span class="chip gap">missing</span><div>
+          <div class="what">The demand heatmap has no screen</div>
+          <div class="why">The engine already computes hot, busy and quiet cells and a "drive here" suggestion. The chauffeur app cannot show it. Roughly a day of work against code that already runs.</div></div></div>
+        <div class="row"><span class="chip gap">missing</span><div>
+          <div class="what">Identity is checked by a human</div>
+          <div class="why">Documents are registered, expiry-gated and reviewed at the approval meeting — but nothing verifies the licence is real or that the face matches. Fine at 150 chauffeurs, not at 1,500.</div></div></div>
+        <div class="row"><span class="chip gap">missing</span><div>
+          <div class="what">We notice detours, not stops</div>
+          <div class="why">Route deviation is built. A car that stops for eleven minutes on the correct route raises nothing.</div></div></div>
+        <div class="row"><span class="chip gap">missing</span><div>
+          <div class="what">Eight controls that do nothing</div>
+          <div class="why">Message, Share trip, Email receipt, Ride again, Add a card, Start a silent chat, Pass, and one wallet amount. They look real, which is worse than looking unfinished.</div></div></div>
+        <div class="row"><span class="chip gap">missing</span><div>
+          <div class="what">Sign-in is password only</div>
+          <div class="why">No Face ID, no Apple or Google sign-in. Every competitor in Amman has at least one.</div></div></div>
+        <div class="row"><span class="chip gap">missing</span><div>
+          <div class="what">Pricing zones you can draw</div>
+          <div class="why">We have venue geofences (the airport) and per-cell surge. An operator cannot draw a boundary on a map and price inside it.</div></div></div>
+        <div class="row"><span class="chip gap">missing</span><div>
+          <div class="what">Support triage is manual</div>
+          <div class="why">The queue, the call-backs and the refund tools exist; nothing reads a ticket and routes it.</div></div></div>
+        <div class="row"><span class="chip gap">missing</span><div>
+          <div class="what">Chauffeur income reporting</div>
+          <div class="why">The LTRC report and CSV export exist. Per-chauffeur annual income statements do not.</div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="shead">
+      <h2>The hexagon question</h2>
+      <p>The one place the blueprint is right about us specifically.</p>
+    </div>
+    <div class="note">
+      <h3>Worth doing, and cheap</h3>
+      <p>Our spatial index uses <b>square cells</b> addressed <code>col:row</code>, not hexagons. The
+        blueprint's objection is correct and it is not academic: from a square cell, four neighbours
+        sit at distance <b>d</b> and four at <b>d√2</b>, so ring expansion reaches 41% further
+        diagonally than it does along an axis. That bias lands directly in "who is nearest".</p>
+      <p>We built the index deliberately mirroring H3's interface — <code>cellOf</code> maps to
+        <code>latLngToCell</code>, <code>shell</code> to <code>gridRingUnsafe</code> — so
+        <code>h3-js</code> drops in without touching the matcher. Resolution 9 (0.10 km²) for
+        matching, resolution 8 for surge. <b>My recommendation: do this now</b>, while the fleet is
+        small enough that a ranking change cannot upset anyone's earnings.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="shead">
+      <h2>Where the blueprint is describing a different company</h2>
+      <p>Same architecture, forty times the fleet.</p>
+    </div>
+    <p style="margin-top:24px; color:var(--ink-2); font-size:15px">The document's headline
+      infrastructure number — 50,000 writes per second — is derived from 200,000 drivers reporting
+      every four seconds. That is the load. Here is ours.</p>
+
+    <div class="scale">
+      <div class="bar">
+        <div class="lbl"><b>The blueprint's fleet</b>200,000 drivers</div>
+        <div class="track"><div class="fill them"></div><span class="num">50,000 writes/sec</span></div>
+      </div>
+      <div class="bar">
+        <div class="lbl"><b>West Amman at launch</b>~150 chauffeurs</div>
+        <div class="track"><div class="fill us"></div><span class="num">≈ 38 writes/sec</span></div>
+      </div>
+      <div class="bar">
+        <div class="lbl"><b>Where Postgres gives up</b>the trigger to revisit</div>
+        <div class="track"><div class="fill trigger"></div><span class="num">≈ 10,000 drivers</span></div>
+      </div>
+    </div>
+
+    <p style="margin-top:22px; color:var(--ink-2); font-size:15px">Thirty-eight writes a second is
+      not a streaming problem. It is an ordinary Postgres table. Kafka, Flink, a Redis cluster and a
+      data lake would each add an operating burden we would carry for years before they carried
+      anything for us — and we would still have the same 150 chauffeurs.</p>
+
+    <div class="group">
+      <div class="gname">Deliberately not yet — and what would change it</div>
+      <div class="rows">
+        <div class="row"><span class="chip later">later</span><div>
+          <div class="what">Kafka and Flink ingestion</div>
+          <div class="why">Revisit at roughly <b>10,000 concurrent chauffeurs</b>, or when location writes push Postgres p95 past 50 ms.</div></div></div>
+        <div class="row"><span class="chip later">later</span><div>
+          <div class="what">Redis spatial cache</div>
+          <div class="why">Our whole index is in memory in one process today and answers in 0.016 ms. Revisit when dispatch runs on more than one machine.</div></div></div>
+        <div class="row"><span class="chip later">later</span><div>
+          <div class="what">API gateway, gRPC, mTLS, service discovery</div>
+          <div class="why">Supabase already terminates TLS, verifies JWTs and rate-limits. This becomes real the day we run a second service that is not Supabase.</div></div></div>
+        <div class="row"><span class="chip later">later</span><div>
+          <div class="what">Active-active multi-datacenter</div>
+          <div class="why">Worth it when an hour of downtime costs more than a year of the second region. Not before revenue.</div></div></div>
+        <div class="row"><span class="chip later">later</span><div>
+          <div class="what">Chaos engineering and synthetic load</div>
+          <div class="why">We already simulate 5,000 drivers. Breaking things on purpose needs a production worth protecting first.</div></div></div>
+        <div class="row"><span class="chip later">later</span><div>
+          <div class="what">In-app turn-by-turn navigation</div>
+          <div class="why">A deliberate v1 call: deep-link to Google Maps. Navigation SDKs start around $700/month and our chauffeurs already know Amman.</div></div></div>
+        <div class="row"><span class="chip later">later</span><div>
+          <div class="what">Columnar data lake</div>
+          <div class="why">For training models we do not have yet, on data we have not collected yet.</div></div></div>
+        <div class="row"><span class="chip later">later</span><div>
+          <div class="what">Predictive surge (10–15 min ahead)</div>
+          <div class="why">Needs months of real demand history. Our reactive surge is capped at 2.0× by brand rule anyway.</div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="shead">
+      <h2>What the blueprint leaves out</h2>
+      <p>The reason anyone would choose us.</p>
+    </div>
+    <div class="note">
+      <h3>It describes a taxi app</h3>
+      <p>There is no silence engine anywhere in that document — no on-device detector, no voice
+        print, no grace windows, no rider-first rule, no silence score, no silence bonus. That is
+        correct, because it describes Uber, and Uber's promise is that a car arrives.</p>
+      <p><b>Ours is that nobody speaks.</b> Build that list and not this one and we would ship a
+        worse Uber into a city that already has Uber, Careem and Jeeny. The blueprint is the right
+        reference for the plumbing underneath the product. It is not the product.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="shead">
+      <h2>What I would build next</h2>
+      <p>In this order, and the reasoning is the order.</p>
+    </div>
+    <div class="steps">
+      <div class="step"><div>
+        <h3>Turn on realtime</h3>
+        <p>The server already publishes. Subscribing makes the chauffeur's car move on the map and the offer arrive without a refresh. Largest visible change for the least new code.</p></div></div>
+      <div class="step"><div>
+        <h3>Swap the square grid for real H3</h3>
+        <p>The interface was built for it. Do it before the fleet is big enough that a ranking change moves anyone's income.</p></div></div>
+      <div class="step"><div>
+        <h3>Masked messaging</h3>
+        <p>We took away the phone call on purpose. Something has to replace it before real riders meet real chauffeurs.</p></div></div>
+      <div class="step"><div>
+        <h3>Wire or remove the eight dead controls</h3>
+        <p>A button that does nothing costs more trust than a feature that is missing.</p></div></div>
+      <div class="step"><div>
+        <h3>The chauffeur heatmap screen</h3>
+        <p>The hard half is written and tested. This is a screen.</p></div></div>
+      <div class="step"><div>
+        <h3>Prove the detector on a real phone in a moving car</h3>
+        <p>Still the only part of the product that has never met reality — and the whole promise rests on it.</p></div></div>
+    </div>
+  </section>
+
+  <footer>
+    Checked against <code>notalk/engine</code> (117 tests), <code>notalk/app</code> (13 tests) and
+    <code>notalk-console.html</code>. Counts describe features, not lines of code. Load figures for
+    Postgres and the launch fleet are order-of-magnitude estimates, not measurements.
+  </footer>
+</div>

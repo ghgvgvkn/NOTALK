@@ -1,0 +1,326 @@
+<title>no.talk — design system</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=Jost:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* Tokens — mirrored exactly from app/src/theme/tokens.ts + colors.ts */
+  :root{
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s7:32px; --s8:40px; --s9:48px;
+    --r-sm:8px; --r-md:12px; --r-lg:16px; --r-xl:24px; --r-pill:999px;
+    --bg:#0B0B0F; --bg-el:#121218; --surface:#17171E; --surface-alt:#1E1E26;
+    --border:rgba(243,238,227,.10); --border-strong:rgba(228,192,120,.32); --divider:rgba(243,238,227,.06);
+    --text:#F5F1E8; --text-2:#A79E8C; --text-3:#6F6959; --on-accent:#241806;
+    --accent:#E4C078; --accent-bright:#F6DFA6; --accent-deep:#C69A46; --accent-soft:rgba(228,192,120,.12);
+    --positive:#4FD1A0; --positive-soft:rgba(79,209,160,.14);
+    --info:#79B8F5; --info-soft:rgba(121,184,245,.14);
+    --warning:#F0C05A; --danger:#F2836C; --danger-soft:rgba(242,131,108,.14);
+    --serif:"Bodoni Moda",Didot,Georgia,serif;
+    --sans:"Jost","Avenir Next",Helvetica,Arial,sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased;
+    padding:var(--s9) var(--s6) var(--s9)}
+  .wrap{max-width:1240px;margin:0 auto}
+  /* type ramp — the 7 roles */
+  .display{font-size:34px;line-height:38px;letter-spacing:.2px;font-family:var(--serif)}
+  .title{font-size:24px;line-height:30px;letter-spacing:.1px}
+  .heading{font-size:18px;line-height:24px}
+  .body{font-size:15px;line-height:22px}
+  .callout{font-size:13px;line-height:18px}
+  .caption{font-size:11px;line-height:15px;letter-spacing:.2px}
+  .micro{font-size:9px;line-height:12px;letter-spacing:1.2px;text-transform:uppercase}
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .t2{color:var(--text-2)} .t3{color:var(--text-3)}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s4)}
+  .sec{margin-bottom:var(--s9)}
+  .sec h2{font-size:18px;line-height:24px;margin-bottom:var(--s2)}
+  .sec .lede{font-size:13px;line-height:18px;color:var(--text-2);margin-bottom:var(--s5);max-width:64ch}
+  .grid{display:grid;gap:var(--s4)}
+  .row{display:flex;align-items:center;gap:var(--s3)}
+  .divider{height:1px;background:var(--divider)}
+  /* the ONE gradient in the system */
+  .btn-primary{height:52px;border-radius:var(--r-md);padding:0 var(--s5);
+    background:linear-gradient(135deg,#F6DFA6,#E4C078 55%,#C69A46);color:var(--on-accent);
+    font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);
+    border:none;cursor:pointer;font-family:inherit;width:100%}
+  .btn-secondary{height:44px;border-radius:var(--r-md);padding:0 var(--s4);background:none;
+    border:1px solid var(--border);color:var(--text);font-size:15px;display:inline-flex;align-items:center;
+    justify-content:center;gap:var(--s2);cursor:pointer;font-family:inherit;width:100%}
+  .btn-danger{height:44px;border-radius:var(--r-md);padding:0 var(--s4);background:none;
+    border:1px solid var(--danger);color:var(--danger);font-size:15px;display:inline-flex;align-items:center;
+    justify-content:center;gap:var(--s2);cursor:pointer;font-family:inherit;width:100%}
+  .chip{min-height:40px;padding:10px var(--s4);border-radius:var(--r-pill);border:1px solid var(--border);
+    color:var(--text-2);font-size:13px;display:inline-flex;align-items:center;gap:var(--s2);
+    background:none;cursor:pointer;font-family:inherit}
+  .chip.sel{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .badge{padding:4px 10px;border-radius:var(--r-pill);border:1px solid;font-size:9px;letter-spacing:1.2px;
+    text-transform:uppercase;font-family:var(--mono)}
+  .phone{width:340px;height:700px;border-radius:40px;background:var(--bg);border:1px solid rgba(228,192,120,.22);
+    box-shadow:0 0 0 8px #0d0d12,0 30px 70px rgba(0,0,0,.55);overflow:hidden;position:relative;flex:none}
+  .screen{position:absolute;inset:0;padding:var(--s8) var(--s5) 0;overflow:hidden}
+  .tabbar{position:absolute;bottom:0;left:0;right:0;height:76px;display:flex;justify-content:space-around;
+    align-items:flex-start;padding-top:var(--s3);border-top:1px solid var(--divider);background:var(--bg)}
+  .tab{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:10px;letter-spacing:.4px;color:var(--text-3)}
+  .tab.on{color:var(--accent)}
+  .bad{border-color:var(--danger)!important}
+  .good{border-color:var(--positive)!important}
+  svg{display:block}
+</style>
+<div class="wrap">
+
+  <div class="sec">
+    <div class="row" style="margin-bottom:var(--s3)">
+      <span class="display" style="background:linear-gradient(118deg,#FFF 16%,#F6DFA6 54%,#E4C078);-webkit-background-clip:text;background-clip:text;color:transparent">no.talk</span>
+      <span class="badge" style="color:var(--accent);border-color:var(--border-strong)">DESIGN SYSTEM v1</span>
+    </div>
+    <p class="lede">The rules the app obeys. Every screen is composed from these and nothing else — which is
+    the difference between a designed product and a collection of styled divs.</p>
+  </div>
+
+  <!-- BEFORE / AFTER -->
+  <div class="sec">
+    <h2>What changed</h2>
+    <p class="lede">The old prototype had 14 font sizes, spacing values like 9.5px and 13px, unicode characters
+    standing in for icons, and a gradient on nearly every surface. Those four things are what made it read as
+    unfinished.</p>
+    <div class="grid" style="grid-template-columns:1fr 1fr">
+      <div class="card bad">
+        <div class="micro" style="color:var(--danger);margin-bottom:var(--s4)">Before</div>
+        <div style="display:grid;gap:var(--s3)">
+          <div class="row"><span style="font-size:8.5px">8.5px</span><span style="font-size:9px">9</span><span style="font-size:9.5px">9.5</span><span style="font-size:10px">10</span><span style="font-size:10.5px">10.5</span><span style="font-size:11px">11</span><span style="font-size:11.5px">11.5</span><span style="font-size:12px">12</span><span style="font-size:12.5px">12.5</span><span style="font-size:13px">13</span><span style="font-size:13.5px">13.5</span><span style="font-size:14px">14</span><span style="font-size:14.5px">14.5</span></div>
+          <div class="caption t2">13 sizes, no ramp — nothing establishes hierarchy</div>
+          <div class="divider"></div>
+          <div class="row" style="font-size:20px;color:var(--text-2)">⌂ ◷ ◈ ⚙ ⌁ ⛨ ▦ ⇥</div>
+          <div class="caption t2">Unicode as icons — different weights, sizes and baselines on every device</div>
+          <div class="divider"></div>
+          <div class="row"><span style="height:30px;padding:0 10px;border-radius:99px;border:1px solid var(--border);display:inline-flex;align-items:center;font-size:11.5px;color:var(--text-2)">30pt tap target</span></div>
+          <div class="caption t2">Below the 44pt minimum — hard to hit while moving</div>
+        </div>
+      </div>
+      <div class="card good">
+        <div class="micro" style="color:var(--positive);margin-bottom:var(--s4)">After</div>
+        <div style="display:grid;gap:var(--s3)">
+          <div style="display:grid;gap:6px">
+            <span class="display" style="font-size:22px;line-height:26px">Display</span>
+            <span class="title" style="font-size:18px;line-height:22px">Title</span>
+            <span class="heading">Heading</span><span class="body">Body</span>
+            <span class="callout t2">Callout</span><span class="caption t2">Caption</span><span class="micro t3">Micro</span>
+          </div>
+          <div class="caption t2">7 roles, each with one job — hierarchy is automatic</div>
+          <div class="divider"></div>
+          <div class="row" id="iconrow"></div>
+          <div class="caption t2">One 24×24 family, 1.75 stroke, round caps — drawn, not borrowed</div>
+          <div class="divider"></div>
+          <div class="row"><span class="chip">44pt tap target</span></div>
+          <div class="caption t2">Every control clears the minimum, one-handed, in a moving car</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCALES -->
+  <div class="sec">
+    <h2>The scales</h2>
+    <p class="lede">Spacing is an 8-point rhythm indexed by name, so no one ever types a raw 13. Elevation has
+    three levels. Gradient is reserved for one thing.</p>
+    <div class="grid" style="grid-template-columns:1fr 1fr 1fr">
+      <div class="card">
+        <div class="micro t2" style="margin-bottom:var(--s4)">Spacing · 8-point</div>
+        <div style="display:grid;gap:var(--s2)" id="spacing"></div>
+      </div>
+      <div class="card">
+        <div class="micro t2" style="margin-bottom:var(--s4)">Colour · semantic roles</div>
+        <div style="display:grid;gap:var(--s2)" id="colors"></div>
+      </div>
+      <div class="card">
+        <div class="micro t2" style="margin-bottom:var(--s4)">Elevation · three levels</div>
+        <div style="display:grid;gap:var(--s3)">
+          <div style="height:44px;border-radius:var(--r-md);background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;padding:0 var(--s3)"><span class="caption t2">flat — most surfaces</span></div>
+          <div style="height:44px;border-radius:var(--r-md);background:var(--surface);border:1px solid var(--border);box-shadow:0 4px 12px rgba(0,0,0,.28);display:flex;align-items:center;padding:0 var(--s3)"><span class="caption t2">raised — sheets, menus</span></div>
+          <div style="height:44px;border-radius:var(--r-md);background:var(--surface);border:1px solid var(--border);box-shadow:0 12px 28px rgba(0,0,0,.42);display:flex;align-items:center;padding:0 var(--s3)"><span class="caption t2">overlay — modals, toasts</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPONENTS -->
+  <div class="sec">
+    <h2>The vocabulary</h2>
+    <p class="lede">Screens compose these. If something needs a style that isn't here, the system gets extended
+    deliberately — it doesn't get a one-off inline style.</p>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+      <div class="card">
+        <div class="micro t2" style="margin-bottom:var(--s4)">Button</div>
+        <div style="display:grid;gap:var(--s3)">
+          <button class="btn-primary">Where to, quietly?</button>
+          <button class="btn-secondary">Secondary</button>
+          <button class="btn-danger">Emergency</button>
+        </div>
+        <p class="caption t3" style="margin-top:var(--s3)">The gradient appears once per screen. That is what makes it mean “this one”.</p>
+      </div>
+      <div class="card">
+        <div class="micro t2" style="margin-bottom:var(--s4)">Chip · Badge</div>
+        <div class="row" style="flex-wrap:wrap;gap:var(--s2);margin-bottom:var(--s4)">
+          <button class="chip sel">Selected</button>
+          <button class="chip">Default</button>
+        </div>
+        <div class="row" style="flex-wrap:wrap;gap:var(--s2)">
+          <span class="badge" style="color:var(--positive);border-color:rgba(79,209,160,.4)">0 WORDS</span>
+          <span class="badge" style="color:var(--info);border-color:rgba(121,184,245,.4)">CHAT ON</span>
+          <span class="badge" style="color:var(--danger);border-color:rgba(242,131,108,.4)">1 EVENT</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="micro t2" style="margin-bottom:var(--s4)">List row</div>
+        <div id="rows"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREENS -->
+  <div class="sec">
+    <h2>The screens, rebuilt</h2>
+    <p class="lede">Same content as before, composed from the system. Home now has one obvious action instead of
+    three competing cards; the ride screen gives the silence timer the whole stage.</p>
+    <div class="row" style="gap:var(--s7);align-items:flex-start;flex-wrap:wrap">
+      <div>
+        <div class="phone"><div class="screen" id="home"></div><div class="tabbar" id="tabs"></div></div>
+        <p class="caption t2" style="margin-top:var(--s3);max-width:340px">One action owns the thumb zone. Recents are one tap. The other two products are a quiet secondary row.</p>
+      </div>
+      <div>
+        <div class="phone"><div class="screen" id="ride"></div></div>
+        <p class="caption t2" style="margin-top:var(--s3);max-width:340px">The number the product exists for, and an honest account of what the microphone is doing.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const S = {1:4,2:8,3:12,4:16,5:20,6:24,7:32,8:40,9:48};
+const ICONS = {
+  home:'<path d="M3.6 10.2 12 3.8l8.4 6.4V20a1 1 0 0 1-1 1h-4.6v-6.2H9.2V21H4.6a1 1 0 0 1-1-1Z"/>',
+  history:'<circle cx="12" cy="12" r="8.4"/><path d="M12 7.4V12l3.2 2"/>',
+  wallet:'<rect x="3.2" y="6.2" width="17.6" height="12.6" rx="3"/><path d="M3.2 10.4h17.6M16.4 14.6h1.6"/>',
+  settings:'<circle cx="12" cy="12" r="2.9"/><path d="M19.1 14.4a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.6 2.6l-.1-.1a1.5 1.5 0 0 0-2.5 1v.2a1.9 1.9 0 1 1-3.7 0v-.1a1.5 1.5 0 0 0-2.6-1l-.1.1a1.9 1.9 0 1 1-2.6-2.6l.1-.1a1.5 1.5 0 0 0-1-2.5h-.2a1.9 1.9 0 0 1 0-3.7h.1a1.5 1.5 0 0 0 1-2.6l-.1-.1A1.9 1.9 0 1 1 7.7 4.6l.1.1a1.5 1.5 0 0 0 1.7.3h.1a1.5 1.5 0 0 0 .9-1.4v-.2a1.9 1.9 0 1 1 3.7 0v.1a1.5 1.5 0 0 0 2.5 1l.1-.1a1.9 1.9 0 1 1 2.6 2.6l-.1.1a1.5 1.5 0 0 0-.3 1.7v.1a1.5 1.5 0 0 0 1.4.9h.2a1.9 1.9 0 1 1 0 3.7h-.1a1.5 1.5 0 0 0-1.4.9Z"/>',
+  car:'<path d="M3 15.6v-2.2c0-.6.3-1.2.8-1.5l1.4-.9 1.6-3.4A2.4 2.4 0 0 1 9 6.2h6a2.4 2.4 0 0 1 2.2 1.4l1.6 3.4 1.4.9c.5.3.8.9.8 1.5v2.2a1 1 0 0 1-1 1h-1"/><path d="M6 16.6H4M20 16.6h-2M5.2 11h13.6"/><circle cx="7.6" cy="16.8" r="1.8"/><circle cx="16.4" cy="16.8" r="1.8"/>',
+  moon:'<path d="M20 14.2A8.4 8.4 0 0 1 9.8 4a8.4 8.4 0 1 0 10.2 10.2Z"/>',
+  key:'<circle cx="8.4" cy="8.4" r="4.2"/><path d="M11.4 11.4 20 20M16.6 16.6l-2 2M19 14l-2 2"/>',
+  pin:'<path d="M18.6 10.2c0 4.8-6.6 10.4-6.6 10.4S5.4 15 5.4 10.2a6.6 6.6 0 0 1 13.2 0Z"/><circle cx="12" cy="10.2" r="2.4"/>',
+  arrowRight:'<path d="M4.6 12h14.8M13.4 6l6 6-6 6"/>',
+  chevronRight:'<path d="M9.4 5.6 15.8 12l-6.4 6.4"/>',
+  clock:'<circle cx="12" cy="12" r="8.4"/><path d="M12 7.2V12l3.4 2"/>',
+  shield:'<path d="M12 3.2 5.2 6v5.4c0 4.3 2.9 8.3 6.8 9.4 3.9-1.1 6.8-5.1 6.8-9.4V6Z"/><path d="M9.4 12.2l1.9 1.9 3.5-3.9"/>',
+  mic:'<rect x="9.2" y="3.2" width="5.6" height="10.4" rx="2.8"/><path d="M5.8 11.4a6.2 6.2 0 0 0 12.4 0M12 17.6v3.2"/>',
+  wave:'<path d="M3.4 12h2.2M8.2 7.4v9.2M12 4.4v15.2M15.8 8.6v6.8M19.6 10.8v2.4"/>',
+  music:'<path d="M9.4 18V5.6l10-1.8V16"/><circle cx="6.8" cy="18" r="2.6"/><circle cx="16.8" cy="16" r="2.6"/>',
+  message:'<path d="M20.4 12.6a6.9 6.9 0 0 1-7.4 6.9 7.9 7.9 0 0 1-2.2-.3l-4.9 1.4 1.4-4.4a7 7 0 0 1-.9-3.5A6.9 6.9 0 0 1 13.4 5.7h.6a6.9 6.9 0 0 1 6.4 6.4Z"/>',
+  alert:'<path d="M10.7 4.2 2.9 17.4a1.5 1.5 0 0 0 1.3 2.3h15.6a1.5 1.5 0 0 0 1.3-2.3L13.3 4.2a1.5 1.5 0 0 0-2.6 0Z"/><path d="M12 9.4v4M12 16.6h.01"/>',
+  tshirt:'<path d="M8.4 3.6 4 6.4l1.8 3.4 2-1.1V20.4h8.4V8.7l2 1.1L20 6.4l-4.4-2.8a3.6 3.6 0 0 1-7.2 0Z"/>',
+  sun:'<circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M4.4 12H2.2M21.8 12h-2.2M6.6 6.6 5 5M19 19l-1.6-1.6M6.6 17.4 5 19M19 5l-1.6 1.6"/>',
+  navigation:'<path d="M20.4 3.6 3.6 10.5l7.3 2.6 2.6 7.3Z"/>',
+  star:'<path d="m12 3.6 2.6 5.4 5.9.8-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.8l5.9-.8Z"/>',
+};
+const ic = (n,size=24,color='var(--text)',sw=1.75)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;
+
+document.getElementById('iconrow').innerHTML =
+  ['home','car','moon','key','shield','mic','wave','music'].map(n=>ic(n,20,'var(--accent)')).join('');
+
+document.getElementById('spacing').innerHTML = Object.entries(S).map(([k,v])=>
+  `<div class="row" style="gap:var(--s3)"><span class="caption mono t3" style="width:22px">${k}</span>
+   <div style="height:8px;width:${v*2}px;border-radius:2px;background:var(--accent);opacity:.55"></div>
+   <span class="caption mono t2">${v}</span></div>`).join('');
+
+document.getElementById('colors').innerHTML = [
+  ['accent','var(--accent)','the one accent'],
+  ['positive','var(--positive)','silence held'],
+  ['info','var(--info)','ETA, telemetry'],
+  ['warning','var(--warning)','expiring'],
+  ['danger','var(--danger)','emergency only'],
+  ['textSecondary','var(--text-2)','supporting copy'],
+].map(([n,v,note])=>`<div class="row" style="gap:var(--s3)">
+  <div style="width:20px;height:20px;border-radius:6px;background:${v}"></div>
+  <span class="caption" style="flex:1">${n}</span>
+  <span class="caption t3">${note}</span></div>`).join('');
+
+document.getElementById('rows').innerHTML = [
+  ['shield','How monitoring works','On-device · zero recordings'],
+  ['wallet','Wallet & payments','Apple Pay · CliQ'],
+  ['music','Spotify','Connected'],
+].map(([i,t,s],n)=>`
+  <div class="row" style="min-height:52px;padding:var(--s3) 0;gap:var(--s3)">
+    <div style="width:36px;height:36px;border-radius:var(--r-sm);background:var(--accent-soft);display:flex;align-items:center;justify-content:center">${ic(i,18,'var(--accent)')}</div>
+    <div style="flex:1"><div class="body">${t}</div><div class="caption t2" style="margin-top:2px">${s}</div></div>
+    ${ic('chevronRight',16,'var(--text-3)')}
+  </div>${n<2?'<div class="divider"></div>':''}`).join('');
+
+document.getElementById('tabs').innerHTML = [
+  ['home','Home',1],['wave','Ride',0],['history','History',0],['wallet','Wallet',0],['settings','Settings',0],
+].map(([i,l,on])=>`<div class="tab ${on?'on':''}">${ic(i,22,on?'var(--accent)':'var(--text-3)',on?2:1.75)}${l}</div>`).join('');
+
+document.getElementById('home').innerHTML = `
+  <div class="row" style="justify-content:space-between;margin-bottom:var(--s4)">
+    <span class="micro" style="color:var(--accent);font-weight:600">Good evening, Ahmed</span>
+    <span class="badge t2" style="border-color:var(--border)">West Amman · Beta</span>
+  </div>
+  <div class="display" style="margin-bottom:var(--s6)">The city is loud enough.</div>
+  <button class="btn-primary" style="margin-bottom:var(--s3)">${ic('pin',18,'var(--on-accent)')} Where to, quietly? ${ic('arrowRight',18,'var(--on-accent)')}</button>
+  <div class="row" style="flex-wrap:wrap;gap:var(--s2);margin-bottom:var(--s6)">
+    <span class="chip">${ic('clock',15,'var(--text-2)')} Home — Khalda</span>
+    <span class="chip">${ic('clock',15,'var(--text-2)')} University</span>
+  </div>
+  <div class="micro t2" style="margin-bottom:var(--s3)">Or another way to move</div>
+  <div class="row" style="gap:var(--s3);margin-bottom:var(--s6)">
+    <div class="card" style="flex:1;display:grid;gap:var(--s3)">${ic('moon',22,'var(--accent)')}
+      <div><div class="body" style="font-weight:500">Night drive</div><div class="caption t2" style="margin-top:2px">Fixed price</div></div></div>
+    <div class="card" style="flex:1;display:grid;gap:var(--s3)">${ic('key',22,'var(--accent)')}
+      <div><div class="body" style="font-weight:500">Your car</div><div class="caption t2" style="margin-top:2px">By the hour</div></div></div>
+  </div>
+  <div class="card">
+    <div class="row">
+      <div style="width:44px;height:44px;border-radius:var(--r-md);background:var(--info-soft);display:flex;align-items:center;justify-content:center">${ic('tshirt',22,'var(--info)')}</div>
+      <div style="flex:1">
+        <div class="row" style="gap:var(--s2)"><span class="heading mono" style="font-weight:500">21°</span><span class="body">Warm tonight</span></div>
+        <div class="caption t2" style="margin-top:var(--s1)">A T-shirt is enough — nothing heavy.</div>
+      </div>
+    </div>
+    <div class="divider" style="margin:var(--s4) 0"></div>
+    <div class="row" style="justify-content:space-between">
+      <div class="row" style="gap:var(--s2)"><span style="width:8px;height:8px;border-radius:4px;background:var(--positive)"></span><span class="callout t2">34 chauffeurs nearby</span></div>
+      <span class="caption mono t2">≈ 3 min pickup</span>
+    </div>
+  </div>`;
+
+document.getElementById('ride').innerHTML = `
+  <div class="row" style="justify-content:space-between;margin-bottom:var(--s6)">
+    <span class="callout t2">Abdoun</span>
+    <span class="badge" style="color:var(--info);border-color:rgba(121,184,245,.4)">11 MIN LEFT</span>
+    <span class="callout t2">Abdali</span>
+  </div>
+  <div style="text-align:center;padding:var(--s6) 0">
+    <div class="row" style="justify-content:center;gap:var(--s2)">
+      <span style="width:8px;height:8px;border-radius:4px;background:var(--positive)"></span>
+      <span class="micro" style="color:var(--positive);font-weight:600">Silence held</span>
+    </div>
+    <div class="mono" style="font-size:56px;line-height:62px;font-weight:500;margin-top:var(--s3)">12:47</div>
+    <div class="caption t3" style="margin-top:var(--s3)">analysed on this phone · never recorded · never uploaded</div>
+  </div>
+  <div class="card" style="padding:0 var(--s4);margin-bottom:var(--s6)">
+    ${[['shield','Privacy lock','0 B uploaded','var(--positive)'],
+       ['mic','Chauffeur voice','0 events','var(--positive)'],
+       ['music','Midnight in Amman','Track 4','var(--accent)'],
+       ['message','You may speak first','reply window 30s','var(--info)']]
+      .map(([i,t,v,col],n)=>`<div class="row" style="padding:var(--s4) 0;gap:var(--s3)">
+        <div style="width:32px;height:32px;border-radius:var(--r-sm);background:${col}22;display:flex;align-items:center;justify-content:center">${ic(i,16,col)}</div>
+        <span class="callout" style="flex:1">${t}</span><span class="caption mono t2">${v}</span>
+      </div>${n<3?'<div class="divider"></div>':''}`).join('')}
+  </div>
+  <div class="row" style="justify-content:space-between;margin-bottom:var(--s3)">
+    <span class="micro t2">Ask without a word</span><span class="micro mono t3">silent · instant</span>
+  </div>
+  <div class="row" style="flex-wrap:wrap;gap:var(--s2)">
+    <span class="chip">${ic('sun',15,'var(--text-2)')} Warmer</span>
+    <span class="chip">${ic('wave',15,'var(--text-2)')} Cooler</span>
+    <span class="chip">${ic('music',15,'var(--text-2)')} Music down</span>
+  </div>`;
+</script>
